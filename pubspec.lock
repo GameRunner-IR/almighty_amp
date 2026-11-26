@@ -58,11 +58,10 @@ packages:
   bluetooth_low_energy_windows:
     dependency: "direct main"
     description:
-      name: bluetooth_low_energy_windows
-      sha256: "4904530cb3e7e1dd7a66919b4c926f8a03ed9924c3c2ce068aef7e0e10ced555"
-      url: "https://mirror-flutter.runflare.com"
-    source: hosted
-    version: "6.0.0"
+      path: "plugins/bluetooth_low_energy_windows"
+      relative: true
+    source: path
+    version: "6.0.0+almighty.1"
   boolean_selector:
     dependency: transitive
     description:

@@ -30,6 +30,7 @@ class WindowsBleController extends BLEController {
   BLEDevice? _connectedDevice;
   GATTCharacteristic? _midiCharacteristic;
   bool _connectInProgress = false;
+  bool _disconnectInProgress = false;
   bool _linkUp = false;
 
   /// Whether the automatic scan (started when Bluetooth reaches `poweredOn`)
@@ -192,6 +193,11 @@ class WindowsBleController extends BLEController {
     final ownDevice = device as WindowsBleDevice;
     final peripheral = ownDevice.peripheral;
 
+    if (_disconnectInProgress) {
+      debugPrint("WindowsBle: Denying connect during native disconnect");
+      return null;
+    }
+
     bool ampDevice = false;
     if (deviceListProvider.call().containsPartial(device.name)) {
       ampDevice = true;
@@ -216,7 +222,7 @@ class WindowsBleController extends BLEController {
 
     if (ampDevice) {
       if (_connectedDevice != null) {
-        _abortConnection(peripheral, ampDevice);
+        await _abortConnection(peripheral, ampDevice);
         return null;
       }
       _connectedDevice = device;
@@ -240,13 +246,13 @@ class WindowsBleController extends BLEController {
 
     if (midiCharacteristic == null) {
       debugPrint("WindowsBle: MIDI service/characteristic not found");
-      _abortConnection(peripheral, ampDevice);
+      await _abortConnection(peripheral, ampDevice);
       return null;
     }
 
     if (!_linkUp) {
       debugPrint("WindowsBle: link lost during GATT discovery");
-      _abortConnection(peripheral, ampDevice);
+      await _abortConnection(peripheral, ampDevice);
       return null;
     }
 
@@ -278,14 +284,16 @@ class WindowsBleController extends BLEController {
   }
 
   /// Cleans up a failed connection attempt so a new one can be started.
-  void _abortConnection(Peripheral peripheral, bool ampDevice) {
+  Future<void> _abortConnection(Peripheral peripheral, bool ampDevice) async {
     _connectInProgress = false;
     _linkUp = false;
     _midiCharacteristic = null;
     if (ampDevice) _connectedDevice = null;
-    _central.disconnect(peripheral).catchError((e) {
+    try {
+      await _central.disconnect(peripheral);
+    } catch (e) {
       debugPrint("WindowsBle: cleanup disconnect error $e");
-    });
+    }
   }
 
   Stream<List<int>> _dataStream() {
@@ -321,17 +329,27 @@ class WindowsBleController extends BLEController {
   }
 
   @override
-  void disconnectDevice() {
+  Future<void> disconnectDevice() async {
     final device = _connectedDevice;
     if (device == null) return;
+    if (_disconnectInProgress) return;
     final ownDevice = device as WindowsBleDevice;
-    _central.disconnect(ownDevice.peripheral).catchError((e) {
+
+    _disconnectInProgress = true;
+    try {
+      // The Windows plugin releases CCCD subscriptions, GATT sessions,
+      // services and device references before this future completes.
+      await _central.disconnect(ownDevice.peripheral);
+    } catch (e) {
       debugPrint("WindowsBle: disconnect error $e");
-    });
-    _midiCharacteristic = null;
-    _connectInProgress = false;
-    _connectedDevice = null;
-    setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
+    } finally {
+      _midiCharacteristic = null;
+      _connectInProgress = false;
+      _linkUp = false;
+      _connectedDevice = null;
+      _disconnectInProgress = false;
+      setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
+    }
   }
 
   @override

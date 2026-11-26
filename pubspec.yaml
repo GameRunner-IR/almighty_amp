@@ -87,7 +87,10 @@ dependencies:
   convert: ^3.0.1
   pocketbase: ^0.16.0
   bluetooth_low_energy_platform_interface: ^6.0.0
-  bluetooth_low_energy_windows: 6.0.0
+  # Local copy of bluetooth_low_energy_windows 6.0.0 with deterministic GATT
+  # teardown. The hosted mirror only serves the unpatched 6.0.0 package.
+  bluetooth_low_energy_windows:
+    path: ./plugins/bluetooth_low_energy_windows
   qr: ^3.0.1
   zxing2: ^0.2.4
 

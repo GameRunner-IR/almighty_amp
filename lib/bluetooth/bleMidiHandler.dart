@@ -169,9 +169,15 @@ class BLEMidiHandler {
     return bleController.connectToDevice(device);
   }
 
-  void disconnectDevice() async {
+  Future<void> disconnectDevice() async {
     if (!_granted) return;
-    bleController.disconnectDevice();
+    final controller = bleController;
+    if (PlatformUtils.isWindows && controller is WindowsBleController) {
+      // The Windows controller waits for native GATT teardown to finish.
+      await controller.disconnectDevice();
+      return;
+    }
+    controller.disconnectDevice();
   }
 
   StreamSubscription<List<int>> registerDataListener(

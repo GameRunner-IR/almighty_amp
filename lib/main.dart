@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/UI/pages/DebugConsolePage.dart';
 import 'package:almighty_amp/platform/presetsStorage.dart';
 import 'package:almighty_amp/platform/simpleSharedPrefs.dart';
+import 'package:almighty_amp/platform/window_close_handler.dart';
 
 //pages
 import 'UI/mainTabs.dart';
@@ -28,6 +29,7 @@ void main() {
   runZoned(() {
     //configuration data is needed before start of the app
     WidgetsFlutterBinding.ensureInitialized();
+    WindowCloseHandler.instance().initialize();
     SharedPrefs prefs = SharedPrefs();
 
     prefs.waitLoading().then((value) {

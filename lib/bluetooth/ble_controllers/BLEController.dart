@@ -86,8 +86,20 @@ abstract class BLEController {
   bool _isScanning = false;
   bool get isScanning => _isScanning;
 
+  /// Bounded retries prevent a single failed GATT write from keeping the
+  /// queued sender in a tight loop forever.
+  static const int maxWriteAttempts = 3;
+  static const int _retryBaseMilliseconds = 50;
+  static const int _retryMaxMilliseconds = 500;
+  static const int _maxRecordedDrops = 20;
+
   ListQueue<List<int>> dataQueue = ListQueue<List<int>>();
   bool _isSendingQueue = false;
+  int _consecutiveWriteFailures = 0;
+  BLEDevice? _queueDevice;
+  final List<List<int>> _droppedPackets = [];
+
+  List<List<int>> get droppedPackets => List.unmodifiable(_droppedPackets);
 
   @protected
   late List<String> Function() deviceListProvider;
@@ -134,7 +146,36 @@ abstract class BLEController {
   }
 
   void clearDataQueue() {
+    if (dataQueue.isNotEmpty) {
+      debugPrint('BLE queue: cleared ${dataQueue.length} pending packet(s)');
+    }
     dataQueue.clear();
+    _resetQueueState();
+  }
+
+  void _resetQueueState() {
+    _consecutiveWriteFailures = 0;
+    _queueDevice = connectedDevice;
+  }
+
+  Duration _retryDelay() {
+    final shift = _consecutiveWriteFailures - 1;
+    var milliseconds = _retryBaseMilliseconds * (1 << (shift < 0 ? 0 : shift));
+    if (milliseconds > _retryMaxMilliseconds) {
+      milliseconds = _retryMaxMilliseconds;
+    }
+    return Duration(milliseconds: milliseconds);
+  }
+
+  String _describePacket(List<int> data) =>
+      data.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join(' ');
+
+  void _recordDroppedPacket(List<int> data) {
+    if (_droppedPackets.length >= _maxRecordedDrops) {
+      _droppedPackets.removeAt(0);
+    }
+    _droppedPackets.add(List<int>.from(data));
+    debugPrint('BLE queue: exhausted retries, dropped packet: ${_describePacket(data)}');
   }
 
   VoidCallback? _onQueueEmpty;
@@ -152,17 +193,30 @@ abstract class BLEController {
   void _queueSender() async {
     if (_isSendingQueue) return;
     _isSendingQueue = true;
+    _resetQueueState();
     try {
       bool noResponse = true;
       while (dataQueue.isNotEmpty) {
-        if (connectedDevice == null) {
+        final device = connectedDevice;
+        if (device == null || !identical(device, _queueDevice)) {
+          // A disconnect or a different device must not receive packets that
+          // were queued for the previous connection.
           dataQueue.clear();
+          _resetQueueState();
           break;
         }
-        try {
-          if (isWriteReady) {
-            var data = dataQueue.first;
+        if (!isWriteReady) {
+          dataQueue.clear();
+          _resetQueueState();
+          break;
+        }
 
+        final data = dataQueue.first;
+        var written = false;
+        var attempt = 0;
+        while (!written && attempt < maxWriteAttempts) {
+          attempt++;
+          try {
             //try to combine CC messages in single running message
             //default MTU 23 bytes per packet (maybe 20???)
             /*int elementsCount = 0;
@@ -202,22 +256,33 @@ abstract class BLEController {
               await Future.delayed(const Duration(milliseconds: 10));
             }
             noResponse = true;
-            if (dataQueue.isNotEmpty && identical(dataQueue.first, data)) {
-              dataQueue.removeFirst();
+            written = true;
+            _consecutiveWriteFailures = 0;
+          } catch (e) {
+            _consecutiveWriteFailures++;
+            debugPrint('BLE queue: write attempt $attempt/$maxWriteAttempts '
+                'failed: $e');
+            if (attempt < maxWriteAttempts) {
+              await Future.delayed(_retryDelay());
             }
-            //}
-          } else {
-            dataQueue.clear();
           }
-        } catch (e) {
-          debugPrint(e.toString());
+        }
+
+        final stillQueued =
+            dataQueue.isNotEmpty && identical(dataQueue.first, data);
+        if (!written && stillQueued) {
+          _recordDroppedPacket(data);
+        }
+        if (stillQueued) {
+          dataQueue.removeFirst();
         }
       }
       _onQueueEmpty?.call();
       _onQueueEmpty = null;
     } finally {
       _isSendingQueue = false;
-      if (dataQueue.isNotEmpty) _queueSender();
+      _consecutiveWriteFailures = 0;
+      _queueDevice = null;
     }
   }
 

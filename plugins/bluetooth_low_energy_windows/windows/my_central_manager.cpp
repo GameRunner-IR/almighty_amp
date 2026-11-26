@@ -2,6 +2,23 @@
 
 #include "my_central_manager.h"
 
+namespace
+{
+	template <typename Result>
+	Result MarshalResultWithDispatcher(
+		std::shared_ptr<::BlePlatformThreadDispatcher> dispatcher,
+		Result result)
+	{
+		return [dispatcher, result = std::move(result)](auto... args) mutable
+		{
+			dispatcher->Post([result = std::move(result), args...]() mutable
+			{
+				result(args...);
+			});
+		};
+	}
+}
+
 namespace bluetooth_low_energy_windows
 {
 	MyCentralManager::MyCentralManager(flutter::BinaryMessenger *messenger)
@@ -10,15 +27,19 @@ namespace bluetooth_low_energy_windows
 		const auto watcher = winrt::Windows::Devices::Bluetooth::Advertisement::BluetoothLEAdvertisementWatcher();
 		watcher.ScanningMode(winrt::Windows::Devices::Bluetooth::Advertisement::BluetoothLEScanningMode::Active);
 		m_api = api;
+		m_dispatcher = std::make_shared<BlePlatformThreadDispatcher>();
+		m_alive = std::make_shared<bool>(true);
 		m_watcher = watcher;
 	}
 
 	MyCentralManager::~MyCentralManager()
 	{
+		if (m_alive) *m_alive = false;
 	}
 
 	void MyCentralManager::Initialize(std::function<void(std::optional<FlutterError> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		InitializeAsync(std::move(result));
 	}
 
@@ -97,6 +118,7 @@ namespace bluetooth_low_energy_windows
 
 	void MyCentralManager::Connect(int64_t address_args, std::function<void(std::optional<FlutterError> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		{
 			std::lock_guard<std::mutex> lock(m_lifecycle_mutex);
 			if (m_connecting_addresses.count(address_args) > 0 ||
@@ -113,6 +135,7 @@ namespace bluetooth_low_energy_windows
 
 	void MyCentralManager::Disconnect(int64_t address_args, std::function<void(std::optional<FlutterError> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		DisconnectAsync(address_args, std::move(result));
 	}
 
@@ -136,46 +159,55 @@ namespace bluetooth_low_energy_windows
 
 	void MyCentralManager::GetServices(int64_t address_args, const MyCacheModeArgs &mode_args, std::function<void(ErrorOr<flutter::EncodableList> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		GetServicesAsync(address_args, mode_args, std::move(result));
 	}
 
 	void MyCentralManager::GetIncludedServices(int64_t address_args, int64_t handle_args, const MyCacheModeArgs &mode_args, std::function<void(ErrorOr<flutter::EncodableList> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		GetIncludedServicesAsync(address_args, handle_args, mode_args, std::move(result));
 	}
 
 	void MyCentralManager::GetCharacteristics(int64_t address_args, int64_t handle_args, const MyCacheModeArgs &mode_args, std::function<void(ErrorOr<flutter::EncodableList> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		GetCharacteristicsAsync(address_args, handle_args, mode_args, std::move(result));
 	}
 
 	void MyCentralManager::GetDescriptors(int64_t address_args, int64_t handle_args, const MyCacheModeArgs &mode_args, std::function<void(ErrorOr<flutter::EncodableList> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		GetDescriptorsAsync(address_args, handle_args, mode_args, std::move(result));
 	}
 
 	void MyCentralManager::ReadCharacteristic(int64_t address_args, int64_t handle_args, const MyCacheModeArgs &mode_args, std::function<void(ErrorOr<std::vector<uint8_t>> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		ReadCharacteristicAsync(address_args, handle_args, mode_args, std::move(result));
 	}
 
 	void MyCentralManager::WriteCharacteristic(int64_t address_args, int64_t handle_args, const std::vector<uint8_t> &value_args, const MyGATTCharacteristicWriteTypeArgs &type_args, std::function<void(std::optional<FlutterError> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		WriteCharacteristicAsync(address_args, handle_args, value_args, type_args, std::move(result));
 	}
 
 	void MyCentralManager::SetCharacteristicNotifyState(int64_t address_args, int64_t handle_args, const MyGATTCharacteristicNotifyStateArgs &state_args, std::function<void(std::optional<FlutterError> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		SetCharacteristicNotifyStateAsync(address_args, handle_args, state_args, std::move(result));
 	}
 
 	void MyCentralManager::ReadDescriptor(int64_t address_args, int64_t handle_args, const MyCacheModeArgs &mode_args, std::function<void(ErrorOr<std::vector<uint8_t>> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		ReadDescriptorAsync(address_args, handle_args, mode_args, std::move(result));
 	}
 
 	void MyCentralManager::WriteDescriptor(int64_t address_args, int64_t handle_args, const std::vector<uint8_t> &value_args, std::function<void(std::optional<FlutterError> reply)> result)
 	{
+		result = MarshalResult(std::move(result));
 		WriteDescriptorAsync(address_args, handle_args, value_args, std::move(result));
 	}
 
@@ -216,11 +248,13 @@ namespace bluetooth_low_energy_windows
 						winrt::auto_revoke,
 						[this](winrt::Windows::Devices::Radios::Radio radio, auto obj)
 						{
-							auto &api = m_api.value();
 							const auto state = radio.State();
 							const auto state_args = RadioStateToArgs(state);
-							// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-							api.OnStateChanged(state_args, [] {}, [](auto error) {});
+							EmitOnPlatformThread([this, state_args]()
+							{
+								auto &api = m_api.value();
+								api.OnStateChanged(state_args, [] {}, [](auto error) {});
+							});
 						});
 					m_radio = radio;
 				}
@@ -239,7 +273,6 @@ namespace bluetooth_low_energy_windows
 				winrt::auto_revoke,
 				[this](winrt::Windows::Devices::Bluetooth::Advertisement::BluetoothLEAdvertisementWatcher watcher, winrt::Windows::Devices::Bluetooth::Advertisement::BluetoothLEAdvertisementReceivedEventArgs event_args)
 				{
-					auto &api = m_api.value();
 					const auto address = event_args.BluetoothAddress();
 					const auto address_args = static_cast<int64_t>(address);
 					const auto peripheral_args = MyPeripheralArgs(address_args);
@@ -252,8 +285,11 @@ namespace bluetooth_low_energy_windows
 					const auto type_args = AdvertisementTypeToArgs(type);
 					const auto advertisement = event_args.Advertisement();
 					const auto advertisement_args = AdvertisementToArgs(advertisement);
-					// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-					api.OnDiscovered(peripheral_args, rssi_args, timestamp_args, type_args, advertisement_args, [] {}, [](auto error) {});
+					EmitOnPlatformThread([this, peripheral_args, rssi_args, timestamp_args, type_args, advertisement_args]()
+					{
+						auto &api = m_api.value();
+						api.OnDiscovered(peripheral_args, rssi_args, timestamp_args, type_args, advertisement_args, [] {}, [](auto error) {});
+					});
 				});
 			result(std::nullopt);
 		}
@@ -341,20 +377,24 @@ namespace bluetooth_low_energy_windows
 							HandleRemoteDisconnectAsync(address_args);
 							return;
 						}
-						auto &api = m_api.value();
 						const auto state_args = ConnectionStatusToArgs(status);
-						// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-						api.OnConnectionStateChanged(MyPeripheralArgs(address_args), state_args, [] {}, [](auto error) {});
+						EmitOnPlatformThread([this, address_args, state_args]()
+						{
+							auto &api = m_api.value();
+							api.OnConnectionStateChanged(MyPeripheralArgs(address_args), state_args, [] {}, [](auto error) {});
+						});
 					});
 				m_session_max_pdu_size_changed_revokers[address_args] = session.MaxPduSizeChanged(
 					winrt::auto_revoke,
 					[this, peripheral_args](winrt::Windows::Devices::Bluetooth::GenericAttributeProfile::GattSession session, auto obj)
 					{
-						auto &api = m_api.value();
 						const auto mtu = session.MaxPduSize();
 						const auto mtu_args = static_cast<int64_t>(mtu);
-						// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-						api.OnMTUChanged(peripheral_args, mtu_args, [] {}, [](auto error) {});
+						EmitOnPlatformThread([this, peripheral_args, mtu_args]()
+						{
+							auto &api = m_api.value();
+							api.OnMTUChanged(peripheral_args, mtu_args, [] {}, [](auto error) {});
+						});
 					});
 
 				// A disconnect may have been requested while the callbacks were being
@@ -372,13 +412,14 @@ namespace bluetooth_low_energy_windows
 				}
 				else
 				{
-					auto &api = m_api.value();
 					const auto mtu = session.MaxPduSize();
 					const auto mtu_args = static_cast<int64_t>(mtu);
-					// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-					api.OnConnectionStateChanged(peripheral_args, MyConnectionStateArgs::connected, [] {}, [](auto error) {});
-					// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-					api.OnMTUChanged(peripheral_args, mtu_args, [] {}, [](auto error) {});
+					EmitOnPlatformThread([this, peripheral_args, mtu_args]()
+					{
+						auto &api = m_api.value();
+						api.OnConnectionStateChanged(peripheral_args, MyConnectionStateArgs::connected, [] {}, [](auto error) {});
+						api.OnMTUChanged(peripheral_args, mtu_args, [] {}, [](auto error) {});
+					});
 					connected = true;
 				}
 			}
@@ -515,7 +556,6 @@ namespace bluetooth_low_energy_windows
 					winrt::auto_revoke,
 					[this, address_args](const winrt::Windows::Devices::Bluetooth::GenericAttributeProfile::GattCharacteristic &characteristic, const winrt::Windows::Devices::Bluetooth::GenericAttributeProfile::GattValueChangedEventArgs &event_args)
 					{
-						auto &api = m_api.value();
 						const auto peripheral_args = MyPeripheralArgs(address_args);
 						const auto characteristic_args = CharacteristicToArgs(characteristic);
 						const auto value = event_args.CharacteristicValue();
@@ -523,8 +563,11 @@ namespace bluetooth_low_energy_windows
 						auto value_args = std::vector<uint8_t>(value_length);
 						const auto value_reader = winrt::Windows::Storage::Streams::DataReader::FromBuffer(value);
 						value_reader.ReadBytes(value_args);
-						// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-						api.OnCharacteristicNotified(peripheral_args, characteristic_args, value_args, []() {}, [](const auto &error) {});
+						EmitOnPlatformThread([this, peripheral_args, characteristic_args, value_args]()
+						{
+							auto &api = m_api.value();
+							api.OnCharacteristicNotified(peripheral_args, characteristic_args, value_args, []() {}, [](const auto &error) {});
+						});
 					});
 				m_characteristics[address_args][characteristic_handle_args] = characteristic;
 				characteristics_args.emplace_back(characteristic_args_value);
@@ -780,11 +823,39 @@ namespace bluetooth_low_energy_windows
 		}
 	}
 
+	MyCentralManager::DisconnectResult MyCentralManager::MarshalResult(DisconnectResult result)
+	{
+		return MarshalResultWithDispatcher(m_dispatcher, std::move(result));
+	}
+
+	std::function<void(ErrorOr<flutter::EncodableList> reply)> MyCentralManager::MarshalResult(
+		std::function<void(ErrorOr<flutter::EncodableList> reply)> result)
+	{
+		return MarshalResultWithDispatcher(m_dispatcher, std::move(result));
+	}
+
+	std::function<void(ErrorOr<std::vector<uint8_t>> reply)> MyCentralManager::MarshalResult(
+		std::function<void(ErrorOr<std::vector<uint8_t>> reply)> result)
+	{
+		return MarshalResultWithDispatcher(m_dispatcher, std::move(result));
+	}
+
+	void MyCentralManager::EmitOnPlatformThread(std::function<void()> emit)
+	{
+		auto alive = m_alive;
+		m_dispatcher->Post([alive, emit = std::move(emit)]()
+		{
+			if (alive && *alive) emit();
+		});
+	}
+
 	void MyCentralManager::EmitConnectionState(int64_t address_args, MyConnectionStateArgs state_args)
 	{
-		auto &api = m_api.value();
-		// TODO: Make this thread safe when this issue closed: https://github.com/flutter/flutter/issues/134346.
-		api.OnConnectionStateChanged(MyPeripheralArgs(address_args), state_args, [] {}, [](auto error) {});
+		EmitOnPlatformThread([this, address_args, state_args]()
+		{
+			auto &api = m_api.value();
+			api.OnConnectionStateChanged(MyPeripheralArgs(address_args), state_args, [] {}, [](auto error) {});
+		});
 	}
 
 	void MyCentralManager::EndConnect(int64_t address_args)

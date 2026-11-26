@@ -62,6 +62,7 @@ list(APPEND PLUGIN_SOURCES
   "my_api.g.cpp"
   "my_central_manager.h"
   "my_central_manager.cpp"
+  "platform_thread_dispatcher.hpp"
   "my_peripheral_manager.h"
   "my_peripheral_manager.cpp"
   "my_exception.h"

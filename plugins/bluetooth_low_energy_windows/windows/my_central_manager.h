@@ -3,11 +3,15 @@
 
 #include <iomanip>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <sstream>
 #include <utility>
 #include <vector>
+
+// Must be included before the WinRT headers: it pulls in windows.h.
+#include "platform_thread_dispatcher.hpp"
 
 #include "winrt/Windows.Devices.Bluetooth.h"
 #include "winrt/Windows.Devices.Bluetooth.Advertisement.h"
@@ -52,6 +56,12 @@ namespace bluetooth_low_energy_windows
 
 	private:
 		std::optional<MyCentralManagerFlutterAPI> m_api;
+		// Declared after m_api so its destructor drains queued callbacks before
+		// the Flutter API object is destroyed.
+		std::shared_ptr<BlePlatformThreadDispatcher> m_dispatcher;
+		// Guards queued event lambdas that capture `this` in case a reply
+		// wrapper keeps the dispatcher alive past manager destruction.
+		std::shared_ptr<bool> m_alive;
 		std::optional<winrt::Windows::Devices::Bluetooth::Advertisement::BluetoothLEAdvertisementWatcher> m_watcher;
 		std::optional<winrt::Windows::Devices::Bluetooth::BluetoothAdapter> m_adapter;
 		std::optional<winrt::Windows::Devices::Radios::Radio> m_radio;
@@ -77,6 +87,15 @@ namespace bluetooth_low_energy_windows
 		std::set<std::pair<int64_t, int64_t>> m_notified_characteristics;
 
 		using DisconnectResult = std::function<void(std::optional<FlutterError> reply)>;
+
+		// Every Pigeon reply and every Flutter API event is marshalled to the
+		// platform thread through m_dispatcher.
+		DisconnectResult MarshalResult(DisconnectResult result);
+		std::function<void(ErrorOr<flutter::EncodableList> reply)> MarshalResult(
+			std::function<void(ErrorOr<flutter::EncodableList> reply)> result);
+		std::function<void(ErrorOr<std::vector<uint8_t>> reply)> MarshalResult(
+			std::function<void(ErrorOr<std::vector<uint8_t>> reply)> result);
+		void EmitOnPlatformThread(std::function<void()> emit);
 
 		winrt::fire_and_forget InitializeAsync(std::function<void(std::optional<FlutterError> reply)> result);
 		winrt::fire_and_forget ConnectAsync(int64_t address_args, std::function<void(std::optional<FlutterError> reply)> result);

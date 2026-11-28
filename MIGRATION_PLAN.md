@@ -201,17 +201,17 @@ Classification: **S** = safe minor/patch; **M** = major/API change; **A** = aban
 
 | Package | Locked | Proposed action | Class | Risk |
 |---|---:|---|---|---:|
-| `permission_handler` | 10.4.5 | 13.0.2 after SDK jump | M | Medium |
-| `path_provider` | 2.1.4 | 2.1.6 | S | Low |
+| `permission_handler` | 10.4.5 | 12.0.3 (13.x raises minSdk) | M | Medium |
+| `path_provider` | 2.1.4 | 2.1.6 + `path_provider_android 2.2.16` override | S | Medium |
 | `html` | 0.15.6 | 0.15.7 | S | Low |
-| `just_audio` | 0.9.42 | Keep for non-Windows; consider 0.10.6 after SDK jump | M | Medium |
+| `just_audio` | 0.9.42 | 0.9.46 (0.10.x pulls audio_session requiring minSdk 24) | M | Medium |
 | `just_audio_windows` | 0.2.3+1 fork | Keep for rollback until Phase 7; hosted 0.2.4 is available | P | Low/Medium |
 | `file_selector` | 1.0.3 | 1.1.0 | S/M | Low/Medium |
 | `tinycolor2` | 3.0.1 | Pin; replace with `Color`/`material_color_utilities` | A/R | Medium/High |
 | `wakelock_plus` | 1.1.6 | 1.3.3 exact (newer releases raise minSdk) | M | Medium |
 | `package_info_plus` | 4.2.0 | 8.3.1 (bounded by wakelock_plus and minSdk 19) | M | Medium |
 | `device_info_plus` | 8.2.2 | 12.4.0 (13.x raises minSdk to 21) | M | Medium |
-| `url_launcher` | 6.3.0 | 6.3.3 | S | Low |
+| `url_launcher` | 6.3.0 | 6.3.3 + `url_launcher_android 6.3.15` override | S | Medium |
 | `drag_and_drop_lists` | 0.3.3 fork | 0.4.2, after reviewing fork diff | S | Low/Medium |
 | `qr_utils` | 0.1.5 fork | Replace gallery QR scanning | R | High |
 | `audio_waveform` | 0.1.0 fork | Replace with `audio_waveforms` 2.0.2 (renamed) | R | High |
@@ -244,7 +244,7 @@ Classification: **S** = safe minor/patch; **M** = major/API change; **A** = aban
 Transitive notes:
 
 - `just_audio_platform_interface` 4.6.0 is current and supports both current and target SDKs.
-- `audio_session` 0.1.21 would move to 0.2.4 with `just_audio` 0.10.x; behavior changes must be validated.
+- `audio_session` 0.1.21 is moved to 0.1.25 with `just_audio 0.9.46`; 0.2.x requires Android minSdk 24 and is deferred with the `just_audio 0.10.x` upgrade.
 - `media_kit_libs_windows_audio` 1.0.9 has not been updated since 2023 and downloads a libmpv 7z from GitHub at build time; offline/restricted builds are a risk.
 - The mirror does not serve `audio_waveform`; it serves the renamed `audio_waveforms`.
 
@@ -331,6 +331,7 @@ Acceptance:
 - Temporary Pub-cache-only compatibility probes produced both `build\windows\x64\runner\Debug\AlmightyAmp.exe` and `build\app\outputs\flutter-apk\app-debug.apk`, proving there are no remaining project-code blockers. All cache files were restored immediately; no permanent cache patch was kept.
 - Under the revised strategy, these findings are being resolved through maintained dependency upgrades instead of permanent workarounds. The merged phase is not complete until both builds pass from the repository state.
 - Dependency batch 1 completed: `screenshot 2.5.0 → 3.0.0`, `device_info_plus 8.2.2 → 12.4.0`, `package_info_plus 4.2.0 → 8.3.1`, `share_plus 7.2.2 → 12.0.2`, `wakelock_plus 1.1.6 → 1.3.3` (exact), and transitive `win32 4.1.4 → 5.15.0`. Versions that would raise Android minSdk above 19 were deliberately not selected. Pub get, scoped analyzer, three affected test files, and Windows debug build all passed; see `MIGRATION_NOTES.md` for the full record.
+- Dependency batch 2 completed: `path_provider 2.1.4 → 2.1.6`, `url_launcher 6.3.0 → 6.3.3`, `permission_handler 10.4.5 → 12.0.3`, plus explicit platform overrides `path_provider_android 2.2.16` and `url_launcher_android 6.3.15` to retain minSdk 19. Pub get and scoped analyzer passed; Android build no longer hits v1 embedding errors and advanced to the known `audio_session` AAR metadata blocker.
 
 ### Phase 3 — Audio abstraction design
 

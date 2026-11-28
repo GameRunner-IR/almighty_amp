@@ -29,6 +29,22 @@ Test compatibility fix: `wakelock_plus_platform_interface 1.7.0` no longer expos
 
 ---
 
+## Dependency batch 2 — Android plugin blockers (2026-11-28)
+
+| Package | Old | New | Reason | Breaking changes / app impact | Files affected | Tests | Risk |
+|---|---:|---:|---|---|---|---|---:|
+| `path_provider` | 2.1.4 | 2.1.6 | Updates host plugin to a Flutter 3.50-compatible release. | `getApplicationDocumentsDirectory()`/`getTemporaryDirectory()` usage unchanged. | `pubspec.yaml`, `pubspec.lock` | analyze, Android build | Low |
+| `path_provider_android` (override) | 2.2.4 | 2.2.16 | 2.2.4 uses removed v1 embedding; newest 2.3.1 raises minSdk to 24. | No direct app API. | `pubspec.yaml`, `pubspec.lock` | Android build | Medium |
+| `url_launcher` | 6.3.0 | 6.3.3 | Current maintained release compatible with Flutter 3.50. | `launchUrlString()` usage unchanged. | `pubspec.yaml`, `pubspec.lock` | analyze, Android build | Low |
+| `url_launcher_android` (override) | 6.3.2 | 6.3.15 | 6.3.2 uses removed v1 embedding; releases after 6.3.16 raise minSdk to 21/24. | No direct app API. | `pubspec.yaml`, `pubspec.lock` | Android build | Medium |
+| `permission_handler` | 10.4.5 | 12.0.3 | 10.4.5 pulls `permission_handler_android 10.3.6` with removed v1 embedding; 13.x pulls Android 14.x requiring minSdk 24. | `Permission.*` usage unchanged; Bluetooth/storage permission constants still present. | `pubspec.yaml`, `pubspec.lock` | analyze, Android build | Medium |
+
+Validation: `flutter pub get` passed; scoped analyzer remained at baseline (`errors=1` pre-existing `MyApp`, `warnings=12`). Android build no longer fails on v1 embedding APIs; it now reaches the known `audio_session 0.1.21` AAR metadata blocker, which is handled in batch 3. Logs: `phase2_batch2_pub_get.log`, `phase2_batch2_analyze.log`, `phase2_batch2_android_debug6.log`.
+
+The environment-only Gradle mirror init script was adjusted to prepend Aliyun repositories while preserving Flutter's local Maven repository. No mirror or repository override was written into the project.
+
+---
+
 ## Phase 2 implementation notes (2026-11-28)
 
 ### Toolchain and dependency resolution

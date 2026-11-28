@@ -22,10 +22,11 @@ Completed so far:
 - Diagnostic-only Pub-cache probes produced both `AlmightyAmp.exe` and `app-debug.apk`, proving there are no project-code blockers. All temporary cache files were restored.
 - Compatibility findings have been translated into a dependency-upgrade queue. Candidate versions are selected to keep Android `minSdk 19`; any upgrade requiring a higher value will trigger a stop for approval.
 - Dependency batch 1 complete: `screenshot 3.0.0`, `device_info_plus 12.4.0`, `package_info_plus 8.3.1`, `share_plus 12.0.2`, exact `wakelock_plus 1.3.3`; transitive `win32` moved from `4.1.4` to `5.15.0`. Windows debug build now passes from repository state without Pub-cache patches.
+- Dependency batch 2 complete: `path_provider 2.1.6`, `url_launcher 6.3.3`, `permission_handler 12.0.3`, with minSdk-preserving overrides for `path_provider_android 2.2.16` and `url_launcher_android 6.3.15`. Removed v1 embedding blockers are gone from the Android build.
 
 In progress:
 
-- Remaining Android plugin dependency batches (`path_provider`, `url_launcher`, `permission_handler`) and audio-session compatibility.
+- Audio-session compatibility batch (`just_audio`/`audio_session`).
 
 Next action: **complete dependency batches, verify Windows and Android debug builds from repository state, then stop for approval before Phase 3 (audio abstraction design).**
 
@@ -122,6 +123,9 @@ Phase 2 commands executed with Flutter 3.50.1:
 | Dependency batch 1 scoped analyzer | **Failed only on pre-existing test** | Exit `1`; `errors=1` (`MyApp`), `warnings=12`, infos only otherwise. |
 | Dependency batch 1 affected tests | **Passed** | Three MKII test files, 16 tests. Pigeon mocks updated for `wakelock_plus_platform_interface 1.7.0`. |
 | Dependency batch 1 `flutter build windows --debug --no-pub` | **Passed** | `build\windows\x64\runner\Debug\AlmightyAmp.exe`; 81.1s. No Pub-cache patches. |
+| Dependency batch 2 `flutter pub get` | **Passed** | Android plugin upgrades plus two minSdk-preserving platform overrides. |
+| Dependency batch 2 scoped analyzer | **Failed only on pre-existing test** | Exit `1`; `errors=1` (`MyApp`), `warnings=12`, infos only otherwise. |
+| Dependency batch 2 `flutter build apk --debug --no-pub` | **Advanced, then failed on next known blocker** | No v1 embedding errors; reached `audio_session 0.1.21` AAR metadata conflict. |
 | Initial `flutter build windows --debug --no-pub` | **Failed** | Historical: only third-party errors `win32 4.1.4` and `screenshot 2.5.0`. |
 | `flutter build windows --debug --no-pub` with temporary Pub-cache compatibility patches | **Passed** | `build\windows\x64\runner\Debug\AlmightyAmp.exe`; 68.2s. Patches were reverted immediately; this proves no further Windows blockers exist in project code. |
 | `flutter build apk --debug --no-pub` with current dependency set | **Failed** | Hosted plugin blockers: removed v1 embedding APIs, compileSdk metadata conflicts, and Kotlin 2.4 null-safety errors. |
@@ -150,6 +154,9 @@ Phase 2 logs:
 - `C:\Users\amir\AppData\Local\Temp\opencode\phase2_batch1_analyze2.log`
 - `C:\Users\amir\AppData\Local\Temp\opencode\phase2_batch1_windows_debug.log`
 - `C:\Users\amir\AppData\Local\Temp\opencode\phase2_batch1_tests.log`
+- `C:\Users\amir\AppData\Local\Temp\opencode\phase2_batch2_pub_get.log`
+- `C:\Users\amir\AppData\Local\Temp\opencode\phase2_batch2_analyze.log`
+- `C:\Users\amir\AppData\Local\Temp\opencode\phase2_batch2_android_debug6.log`
 
 ---
 

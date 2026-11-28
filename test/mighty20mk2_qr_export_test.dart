@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_utils/qr_utils.dart';
-import 'package:wakelock_plus_platform_interface/messages.g.dart';
 import 'package:almighty_amp/bluetooth/NuxDeviceControl.dart';
 import 'package:almighty_amp/bluetooth/devices/NuxConstants.dart';
 import 'package:almighty_amp/bluetooth/devices/NuxMighty20Mk2.dart';
@@ -42,11 +41,11 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     for (final channel in [
-      'dev.flutter.pigeon.WakelockPlusApi.toggle',
-      'dev.flutter.pigeon.WakelockPlusApi.isEnabled',
+      'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+      'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.isEnabled',
     ]) {
       messenger.setMockMessageHandler(channel, (message) async {
-        return WakelockPlusApi.codec.encodeMessage(<Object?>[]);
+        return const StandardMessageCodec().encodeMessage(<Object?>[]);
       });
     }
   });

@@ -26,7 +26,7 @@ dependencies:
   permission_handler: ^12.0.3
   path_provider: ^2.1.6
   html: ^0.15.0
-  just_audio: ^0.9.20
+  just_audio: ^0.9.46
   # Local copy of just_audio_windows 0.2.3 with the upstream platform-thread
   # event-sink fix. The configured pub mirror still only serves 0.2.3.
   just_audio_windows:

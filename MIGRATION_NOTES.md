@@ -20,7 +20,7 @@ The temporary Pub-cache compatibility probes were diagnostic only. No permanent 
 | `device_info_plus` | 8.2.2 | 12.4.0 | Removes old win32 4.x dependency; 13.x raises Android minSdk to 21, so 12.4.0 is the newest compatible release. | `androidInfo.version.sdkInt` usage unchanged. | `pubspec.yaml`, `pubspec.lock` | build, analyze | Low |
 | `package_info_plus` | 4.2.0 | 8.3.1 | 4.2.0 fails Kotlin 2.4 null-safety checks; 8.3.1 is the newest release allowed by `wakelock_plus 1.3.3`. | `PackageInfo.fromPlatform()` usage unchanged. | `pubspec.yaml`, `pubspec.lock` | build, analyze | Low |
 | `share_plus` | 7.2.2 | 12.0.2 | Updates Android plugin metadata/win32; 13.x raises Android minSdk to 21. | `Share.shareXFiles()` usage unchanged. | `pubspec.yaml`, `pubspec.lock` | build, analyze | Low |
-| `wakelock_plus` | 1.1.6 | 1.3.3 (exact) | 1.4.0+ raises Android minSdk to 21 or `flutter.minSdkVersion` (24); exact pin keeps minSdk 19. | `WakelockPlus.toggle()` usage unchanged; Pigeon channel names and codec are private in newer platform interface. | `pubspec.yaml`, `pubspec.lock`, three test files | build, analyze, 3 affected test files | Medium |
+| `wakelock_plus` | 1.1.6 | 1.3.3 (exact) | 1.4.0+ raises Android minSdk to 21 or `flutter.minSdkVersion` (24); exact pin keeps the package's own declared minSdk at 19. The app-level minSdk gate is separate. | `WakelockPlus.toggle()` usage unchanged; Pigeon channel names and codec are private in newer platform interface. | `pubspec.yaml`, `pubspec.lock`, three test files | build, analyze, 3 affected test files | Medium |
 | `win32` (transitive) | 4.1.4 | 5.15.0 | Resolved through upgraded Plus plugins; 4.1.4 uses `UnmodifiableUint8ListView`, removed in Dart 3.14. | No app code imports `win32` directly. | `pubspec.lock` | Windows build | Low |
 
 Validation: `flutter pub get` passed; `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib test plugins/drag_and_drop_list/lib` returned to baseline (`errors=1` pre-existing `MyApp`, `warnings=12`); `flutter build windows --debug --no-pub` passed in 81.1s and produced `build\windows\x64\runner\Debug\AlmightyAmp.exe`; three affected MKII test files passed (16 tests). Logs: `phase2_batch1_pub_get.log`, `phase2_batch1_analyze2.log`, `phase2_batch1_windows_debug.log`, `phase2_batch1_tests.log`.
@@ -42,6 +42,27 @@ Test compatibility fix: `wakelock_plus_platform_interface 1.7.0` no longer expos
 Validation: `flutter pub get` passed; scoped analyzer remained at baseline (`errors=1` pre-existing `MyApp`, `warnings=12`). Android build no longer fails on v1 embedding APIs; it now reaches the known `audio_session 0.1.21` AAR metadata blocker, which is handled in batch 3. Logs: `phase2_batch2_pub_get.log`, `phase2_batch2_analyze.log`, `phase2_batch2_android_debug6.log`.
 
 The environment-only Gradle mirror init script was adjusted to prepend Aliyun repositories while preserving Flutter's local Maven repository. No mirror or repository override was written into the project.
+
+---
+
+## Dependency batch 3 — Audio session compatibility (2026-11-28)
+
+| Package | Old | New | Reason | Breaking changes / app impact | Files affected | Tests | Risk |
+|---|---:|---:|---|---|---|---|---:|
+| `just_audio` | 0.9.42 | 0.9.46 | 0.9.46 depends on `audio_session ^0.1.24`, avoiding the minSdk 24 `audio_session 0.2.x` line pulled by `just_audio 0.10.x`. | Playback API used by the app is unchanged; no playback logic was rewritten. | `pubspec.yaml`, `pubspec.lock` | analyze, tests, Windows build | Medium |
+| `audio_session` (transitive) | 0.1.21 | 0.1.25 | 0.1.21 compiles against Android API 33 while its AndroidX dependencies require API 34+; 0.1.25 compiles against API 34 and still declares minSdk 19. | Platform-session behavior may differ slightly on Android, but the app's configuration calls are unchanged; hardware verification remains for Phase 5. | `pubspec.lock` | Android build, tests | Medium |
+
+Validation: `flutter pub get` resolved `audio_session 0.1.25` and `just_audio 0.9.46`; scoped analyzer remained at baseline (`errors=1` pre-existing `MyApp`, `warnings=12`); all 58 tests other than the pre-existing broken `widget_test.dart` passed; `flutter build windows --debug --no-pub` passed in 68.9s. Android build moved past the `audio_session` AAR metadata blocker and now stops at `flutter_keyboard_visibility 5.4.1`, which is compiled against android-31 while its AndroidX dependencies require compileSdk 34+. Logs: `phase2_batch3_pub_get.log`, `phase2_batch3_analyze.log`, `phase2_batch3_tests.log`, `phase2_batch3_windows_debug.log`, `phase2_batch3_android_debug.log`.
+
+---
+
+## Toolchain gate — Android minSdk (2026-11-28)
+
+Flutter 3.50.1's `FlutterExtension.kt` defines `minSdkVersion = 24`, and `DependencyVersionChecker.kt` registers a `MinSdkCheck` task that rejects values below 23. An attempted explicit `minSdk = 19` in `android/app/build.gradle.kts` was automatically rewritten by the Flutter toolchain to `minSdk = flutter.minSdkVersion` during the next build (`Upgrading build.gradle.kts`); the effective value is therefore 24, not the baseline 19.
+
+This is a toolchain-level conflict with the approved constraint “keep minSdk 19 initially”. No `skipDependencyChecks` property or other compatibility override was introduced. The next dependency step would be to override/upgraded `flutter_keyboard_visibility` to `7.0.1`, whose Android build uses `flutter.compileSdkVersion` and `flutter.minSdkVersion`; that also assumes the raised minSdk.
+
+**Status: stopped pending explicit approval to raise Android minSdk from 19 to 24.**
 
 ---
 
@@ -77,7 +98,7 @@ Verification: `flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib
 - Replaced Groovy root/app settings with `settings.gradle.kts`, `build.gradle.kts`, and `app/build.gradle.kts`.
 - Gradle wrapper `9.5.0-all`; AGP `9.3.1`; Kotlin `2.4.20`; Java/Kotlin JVM target `17`.
 - `settings.gradle.kts` uses `dev.flutter.flutter-plugin-loader` and `dev.flutter.flutter-gradle-plugin`; root script redirects build output to the shared `build/` directory.
-- App keeps `namespace`/`applicationId` `ir.gamerunner.almightyamp`, `minSdk = flutter.minSdkVersion` (currently 19), `targetSdk = 34`, multiDex, debug/profile `.debug` suffix, conditional release signing, minify/shrink, and legacy ABI filters.
+- App keeps `namespace`/`applicationId` `ir.gamerunner.almightyamp`, `targetSdk = 34`, multiDex, debug/profile `.debug` suffix, conditional release signing, minify/shrink, and legacy ABI filters. The Gradle file uses `minSdk = flutter.minSdkVersion`; under Flutter 3.50.1 that resolves to 24, not the baseline 19. See the toolchain gate above.
 - `MainActivity.kt`: removed obsolete `ShimPluginRegistry` and `FlutterMain` imports; all custom channel registration is unchanged.
 - Root script injects an Android library `namespace` from each plugin manifest when missing, so hosted and vendored plugins work with AGP 9 without editing the Pub cache.
 - Vendored Android plugin build scripts were modernized for Gradle 9: removed `jcenter()` and obsolete AGP/Kotlin buildscript classpaths, added namespaces, compileSdk 36, Java 17, and upgraded `protobuf-gradle-plugin` from `0.8.17` to `0.9.5` for `flutter_blue_plus`.
@@ -400,7 +421,7 @@ Earlier notes claimed `media_kit 1.2.6` requires Dart `^3.6.0`. That claim is su
 1. **Phase 0/1 only:** per the final instruction, no implementation, dependency, platform, or Git-history changes were made in this initial run. The migration branch was created because Phase 0 acceptance criteria require it; no commits were made.
 2. **Line-ending noise:** six files appear modified in `git status` but have no textual diff. They were left exactly as found.
 3. **media_kit SDK constraint correction:** Phase 1 research supersedes the earlier `^3.6.0` assumption with verified mirror metadata `>=3.1.0 <4.0.0`.
-4. **Android minSdk:** Flutter 3.50.1 default is 24, but the project currently declares 19. This is recorded as an approval-required decision, not silently changed.
+4. **Android minSdk:** Flutter 3.50.1 resolves `flutter.minSdkVersion` to 24 and rejects values below 23; the baseline application declared 19. An explicit 19 was auto-rewritten back to `flutter.minSdkVersion` by the toolchain. This is an unresolved approval gate, not a silently accepted change.
 5. **BLE upgrades deferred:** `flutter_blue_plus`, `mighty_ble`, `flutter_midi_command`, and `bluetooth_low_energy_windows` are not included in early dependency groups because their local patches and API churn make them dedicated high-risk work items.
 6. **Merged Phase 2:** the original toolchain-only Phase 2 and dependency-upgrade Phase 3 were merged. Dependency upgrades are now in scope for this phase, but audio architecture, BLE/MIDI implementation rewrites, and `media_kit` remain out of scope.
 

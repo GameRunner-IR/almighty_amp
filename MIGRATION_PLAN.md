@@ -308,7 +308,7 @@ Upgrade policy:
 - Prefer maintained package releases over permanent Pub-cache or Gradle workarounds.
 - Audio packages may be upgraded for compatibility, but `just_audio` remains on all current platforms and no playback logic is rewritten.
 - BLE/MIDI packages are upgraded only for verified compatibility or a concrete defect; vendored local fixes and Windows BLE behavior must be preserved.
-- Keep Android `minSdk 19` initially. Stop and request approval if an upgrade requires a higher value.
+- Keep Android `minSdk 19` initially. Stop and request approval if an upgrade requires a higher value. Flutter 3.50.1 itself resolves `flutter.minSdkVersion` to 24, so this constraint is now an explicit approval gate.
 
 Acceptance:
 
@@ -324,14 +324,16 @@ Acceptance:
 - Flutter `3.50.1` / Dart `3.14.0` installed at `C:\flutter3501`; `flutter doctor -v` passed. `C:\flutter316` was preserved.
 - `pub get` completed; the initial SDK-only lockfile update has since been superseded by dependency upgrades.
 - In-scope Material/Theme API fixes applied; the scoped analyzer is back to the baseline state: one pre-existing `MyApp` error, 12 warnings, and infos only.
-- Android config migrated to Kotlin DSL, Gradle `9.5.0`, AGP `9.3.1`, Kotlin `2.4.20`, JVM 17; vendored Android plugin build scripts updated for Gradle 9; NDK `28.2.13676358` installed locally. `minSdk` remains `19` and `targetSdk` remains `34`.
+- Android config migrated to Kotlin DSL, Gradle `9.5.0`, AGP `9.3.1`, Kotlin `2.4.20`, JVM 17; vendored Android plugin build scripts updated for Gradle 9; NDK `28.2.13676358` installed locally. `targetSdk` remains `34`; `minSdk` is `flutter.minSdkVersion`, which resolves to 24 under Flutter 3.50.1.
 - Vendored `audio_picker` and `qr_utils` were migrated to embedding-v2 registration, and stale Registrar imports/shims were removed from `audio_waveform` and `flutter_midi_command`. BLE/MIDI implementation code was not touched.
 - Windows debug build reaches Dart compilation and fails in the current dependency set on `win32 4.1.4` (`UnmodifiableUint8ListView` removed in Dart 3.14) and `screenshot 2.5.0` (`ViewConfiguration(size:)` removed in Flutter 3.50).
 - Android debug build in the current dependency set fails on removed v1 embedding APIs in hosted `path_provider_android`, `url_launcher_android`, and `permission_handler_android`; after temporary cache-only patches, further blockers appeared in `audio_session`/`just_audio` AAR metadata, `package_info_plus` Kotlin null-safety, and stale Kotlin JVM-target validation metadata.
 - Temporary Pub-cache-only compatibility probes produced both `build\windows\x64\runner\Debug\AlmightyAmp.exe` and `build\app\outputs\flutter-apk\app-debug.apk`, proving there are no remaining project-code blockers. All cache files were restored immediately; no permanent cache patch was kept.
 - Under the revised strategy, these findings are being resolved through maintained dependency upgrades instead of permanent workarounds. The merged phase is not complete until both builds pass from the repository state.
-- Dependency batch 1 completed: `screenshot 2.5.0 → 3.0.0`, `device_info_plus 8.2.2 → 12.4.0`, `package_info_plus 4.2.0 → 8.3.1`, `share_plus 7.2.2 → 12.0.2`, `wakelock_plus 1.1.6 → 1.3.3` (exact), and transitive `win32 4.1.4 → 5.15.0`. Versions that would raise Android minSdk above 19 were deliberately not selected. Pub get, scoped analyzer, three affected test files, and Windows debug build all passed; see `MIGRATION_NOTES.md` for the full record.
-- Dependency batch 2 completed: `path_provider 2.1.4 → 2.1.6`, `url_launcher 6.3.0 → 6.3.3`, `permission_handler 10.4.5 → 12.0.3`, plus explicit platform overrides `path_provider_android 2.2.16` and `url_launcher_android 6.3.15` to retain minSdk 19. Pub get and scoped analyzer passed; Android build no longer hits v1 embedding errors and advanced to the known `audio_session` AAR metadata blocker.
+- Dependency batch 1 completed: `screenshot 2.5.0 → 3.0.0`, `device_info_plus 8.2.2 → 12.4.0`, `package_info_plus 4.2.0 → 8.3.1`, `share_plus 7.2.2 → 12.0.2`, `wakelock_plus 1.1.6 → 1.3.3` (exact), and transitive `win32 4.1.4 → 5.15.0`. Versions that would raise platform-plugin minimums above 19 were deliberately not selected. Pub get, scoped analyzer, three affected test files, and Windows debug build all passed; see `MIGRATION_NOTES.md` for the full record.
+- Dependency batch 2 completed: `path_provider 2.1.4 → 2.1.6`, `url_launcher 6.3.0 → 6.3.3`, `permission_handler 10.4.5 → 12.0.3`, plus explicit platform overrides `path_provider_android 2.2.16` and `url_launcher_android 6.3.15`. Pub get and scoped analyzer passed; Android build no longer hits v1 embedding errors and advanced to the `audio_session` AAR metadata blocker.
+- Dependency batch 3 completed: `just_audio 0.9.42 → 0.9.46` and transitive `audio_session 0.1.21 → 0.1.25`. Pub get, scoped analyzer, 58 non-`widget_test.dart` tests, and the Windows debug build passed; Android advanced past `audio_session` and stopped at `flutter_keyboard_visibility 5.4.1` (compiled against android-31).
+- Execution is stopped at the minSdk gate: Flutter 3.50.1 resolves `flutter.minSdkVersion` to 24, rejects values below 23, and auto-restores `flutter.minSdkVersion` after an explicit `minSdk = 19`. Approval is required before continuing with `flutter_keyboard_visibility` and any further Android dependency work.
 
 ### Phase 3 — Audio abstraction design
 

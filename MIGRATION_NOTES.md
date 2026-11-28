@@ -60,9 +60,23 @@ Validation: `flutter pub get` resolved `audio_session 0.1.25` and `just_audio 0.
 
 Flutter 3.50.1's `FlutterExtension.kt` defines `minSdkVersion = 24`, and `DependencyVersionChecker.kt` registers a `MinSdkCheck` task that rejects values below 23. An attempted explicit `minSdk = 19` in `android/app/build.gradle.kts` was automatically rewritten by the Flutter toolchain to `minSdk = flutter.minSdkVersion` during the next build (`Upgrading build.gradle.kts`); the effective value is therefore 24, not the baseline 19.
 
-This is a toolchain-level conflict with the approved constraint “keep minSdk 19 initially”. No `skipDependencyChecks` property or other compatibility override was introduced. The next dependency step would be to override/upgraded `flutter_keyboard_visibility` to `7.0.1`, whose Android build uses `flutter.compileSdkVersion` and `flutter.minSdkVersion`; that also assumes the raised minSdk.
+This was a toolchain-level conflict with the original “keep minSdk 19 initially” constraint. No `skipDependencyChecks` property or other compatibility override was introduced. After approval, batch 4 upgraded `flutter_keyboard_visibility` to `7.0.1`, whose Android build uses `flutter.compileSdkVersion` and `flutter.minSdkVersion`.
 
-**Status: stopped pending explicit approval to raise Android minSdk from 19 to 24.**
+**Status: approved by the user on 2026-11-28 to raise the effective Android minSdk from 19 to 24. No `skipDependencyChecks` property or other compatibility override was introduced.**
+
+---
+
+## Dependency batch 4 — Android compileSdk normalization (2026-11-28)
+
+| Package | Old | New | Reason | Breaking changes / app impact | Files affected | Tests | Risk |
+|---|---:|---:|---|---|---|---|---:|
+| `flutter_keyboard_visibility` (override) | 5.4.1 | 7.0.1 | 5.4.1 is compiled against android-31 while its AndroidX dependencies require compileSdk 34+. 7.0.1 uses `flutter.compileSdkVersion` and `flutter.minSdkVersion`; the Dart API used by `flutter_typeahead` is unchanged. | Host package moves from the 5.x to the 7.x line; direct app code does not import it. Public widget/controller signatures are unchanged. | `pubspec.yaml`, `pubspec.lock` | analyze, tests, Windows + Android builds | Medium |
+| `flutter_keyboard_visibility_*` platform packages | 1.x / 2.x | 2.x / 3.x | Required by the 7.0.1 host override. | No direct app API. | `pubspec.lock` | builds | Low |
+| `on_audio_query` / `on_audio_query_android` | 2.9.0 / 1.1.0 | unchanged | Both are already the newest versions available from the configured mirror and the exported Pub archive API. `on_audio_query_android 1.1.0` is compiled against android-33 and has no maintained newer release to upgrade to. | No Dart API change. Its metadata compileSdk is normalized to 36 by the app's root Gradle script instead of patching the Pub cache. | `android/build.gradle.kts` | Android build | Medium |
+
+The root Gradle script now calls `finalizeDsl` for Android library subprojects and normalizes `compileSdk` to at least 36. This is a repository-side build configuration, not a Pub-cache or Gradle-user-home patch; `minSdk` and `targetSdk` are not changed. It was necessary because AGP 9's AAR metadata check compares plugin compileSdk against its resolved AndroidX dependencies.
+
+Validation: `flutter pub get` resolved the override; scoped analyzer remained at baseline (`errors=1` pre-existing `MyApp`, `warnings=12`); 58 tests passed after rerun (one intermittent pre-existing async-ordering failure in `mighty20mk2_plugpro_qr_volume_test.dart` passed when run alone and on the full rerun); `flutter build windows --debug --no-pub` passed in 70.1s; `flutter build apk --debug --no-pub` passed from repository state in 5.9s incremental and produced `build\app\outputs\flutter-apk\app-debug.apk`. Logs: `phase2_batch4_pub_get.log`, `phase2_batch4_analyze.log`, `phase2_batch4_tests.log`, `phase2_batch4_tests_rerun.log`, `phase2_batch4_plugpro_test_alone.log`, `phase2_batch4_windows_debug.log`, `phase2_batch4_android_debug4.log`, `phase2_batch4_android_debug_confirm.log`.
 
 ---
 
@@ -421,7 +435,7 @@ Earlier notes claimed `media_kit 1.2.6` requires Dart `^3.6.0`. That claim is su
 1. **Phase 0/1 only:** per the final instruction, no implementation, dependency, platform, or Git-history changes were made in this initial run. The migration branch was created because Phase 0 acceptance criteria require it; no commits were made.
 2. **Line-ending noise:** six files appear modified in `git status` but have no textual diff. They were left exactly as found.
 3. **media_kit SDK constraint correction:** Phase 1 research supersedes the earlier `^3.6.0` assumption with verified mirror metadata `>=3.1.0 <4.0.0`.
-4. **Android minSdk:** Flutter 3.50.1 resolves `flutter.minSdkVersion` to 24 and rejects values below 23; the baseline application declared 19. An explicit 19 was auto-rewritten back to `flutter.minSdkVersion` by the toolchain. This is an unresolved approval gate, not a silently accepted change.
+4. **Android minSdk:** Flutter 3.50.1 resolves `flutter.minSdkVersion` to 24 and rejects values below 23; the baseline application declared 19. An explicit 19 was auto-rewritten back to `flutter.minSdkVersion` by the toolchain. The user approved the raised value before dependency work continued.
 5. **BLE upgrades deferred:** `flutter_blue_plus`, `mighty_ble`, `flutter_midi_command`, and `bluetooth_low_energy_windows` are not included in early dependency groups because their local patches and API churn make them dedicated high-risk work items.
 6. **Merged Phase 2:** the original toolchain-only Phase 2 and dependency-upgrade Phase 3 were merged. Dependency upgrades are now in scope for this phase, but audio architecture, BLE/MIDI implementation rewrites, and `media_kit` remain out of scope.
 

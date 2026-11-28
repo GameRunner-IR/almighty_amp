@@ -1,4 +1,4 @@
-import com.android.build.gradle.LibraryExtension
+import com.android.build.api.dsl.LibraryExtension
 
 allprojects {
     repositories {
@@ -29,6 +29,17 @@ subprojects {
                     if (packageName != null) {
                         namespace = packageName
                     }
+                }
+            }
+        }
+        // A few unmaintained hosted plugins still declare compileSdk 31/33 in
+        // their own build files while resolving AndroidX dependencies that
+        // require API 34+. Normalize only the compileSdk used for metadata so
+        // AGP's AAR checks match the app's compileSdk; minSdk is untouched.
+        extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {
+            finalizeDsl { libraryExtension: LibraryExtension ->
+                if (libraryExtension.compileSdk == null || libraryExtension.compileSdk!! < 36) {
+                    libraryExtension.compileSdk = 36
                 }
             }
         }

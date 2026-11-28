@@ -1,8 +1,8 @@
 # Almighty Amp 2.0 — Migration Plan
 
-Status: **Phase 2 — Toolchain and Dependency Modernization in progress. Original Phases 2 and 3 are merged.**  
+Status: **Phase 2 — Toolchain and Dependency Modernization complete. Original Phases 2 and 3 are merged; awaiting approval for Phase 3.**
 Baseline commit: `d3d7d79571c7f0ee89759c7889286e147d099364` (`master`, `disconnect before close - windows`).  
-Migration branch: `migration/v2-modernization`, created from the baseline commit. No commits have been made on it yet.
+Migration branch: `migration/v2-modernization`, created from the baseline commit. Small scoped commits are recorded in `MIGRATION_STATUS.md`.
 
 > Strategy revision: the original split between a toolchain-only Phase 2 and a dependency-upgrade Phase 3 was too restrictive. Toolchain and dependency upgrades are now one controlled, incremental phase. The direct `media_kit` migration remains a separate later phase.
 
@@ -187,7 +187,7 @@ Sources: official Flutter Windows release manifest and Flutter 3.50.1 template/s
 | Java | legacy/default | **17** | Flutter 3.50.1 template requires Java 17. |
 | compileSdk | 34 | **36** | Flutter 3.50.1 `gradle_utils.dart`. |
 | targetSdk | 34 | **36** | Flutter 3.50.1 `gradle_utils.dart`. |
-| minSdk | 19 | **24 by default; decision required** | Flutter 3.50.1 default is 24. Keeping 19 may be possible but must be verified against upgraded plugins; raising it changes supported devices and needs explicit approval. |
+| minSdk | 19 | **24 (approved)** | Flutter 3.50.1 default is 24 and rejects values below 23. The user explicitly approved raising the effective value from 19 to 24 after the toolchain auto-restored `flutter.minSdkVersion`. |
 | NDK | unset | **28.2.13676358** | Flutter 3.50.1 template value. |
 | Gradle DSL | Groovy + legacy `flutter.gradle` / `app_plugin_loader.gradle` | Kotlin DSL + `dev.flutter.flutter-gradle-plugin` / plugin loader | Required/strongly expected by modern Flutter. High-risk Android config change. |
 | Windows CMake | 3.14 minimum | 3.14 minimum | Flutter 3.50.1 Windows template still uses `cmake_minimum_required(VERSION 3.14)`. |
@@ -218,7 +218,7 @@ Classification: **S** = safe minor/patch; **M** = major/API change; **A** = aban
 | `youtube_explode_dart` | 2.5.3 | 3.1.0, with functional smoke tests | M | High |
 | `audio_picker` | 1.0.0 fork | Replace multi-select with `file_picker(allowMultiple: true)` | R | High |
 | `file_picker` | 0.0.1 fork | Hosted 13.4.1 | M/R | High |
-| `on_audio_query` | 2.9.0 | Pin temporarily; plan replacement | A/P | Medium |
+| `on_audio_query` | 2.9.0 | Pin temporarily; plan replacement. Batch 4 normalizes the unmaintained Android library's compileSdk metadata in the root Gradle script. | A/P | Medium |
 | `page_view_indicators` | 2.0.0 | Pin/vendor or replace | A/R | Medium |
 | `uuid` | 3.0.7 | 4.6.0 | M | Low/Medium |
 | `marquee_text` | 2.5.0+1 | Replace or vendor with relaxed SDK bound | A/R | Medium/High |
@@ -227,7 +227,8 @@ Classification: **S** = safe minor/patch; **M** = major/API change; **A** = aban
 | `mighty_ble` | 1.0.0 fork | Rewrite alongside FBP migration | H | High |
 | `flutter_midi_command` | 0.3.7 fork | 1.4.0 in dedicated native sprint | M/H | High |
 | `undo` | 1.5.0 | 1.6.0 | S | Low |
-| `flutter_typeahead` | 4.8.0 | 7.0.1 | M | Medium/High |
+| `flutter_typeahead` | 4.8.0 | Keep 4.8.0; upgrade is deferred because 6.x/7.x require `TypeAheadField` API rewrite | M | Medium/High |
+| `flutter_keyboard_visibility` (transitive) | 5.4.1 | 7.0.1 override in batch 4 | M | Medium |
 | `screenshot` | 2.5.0 | 3.0.0 | M | Medium |
 | `share_plus` | 7.2.2 | 12.0.2 (13.x raises minSdk to 21) | M | Medium |
 | `convert` | 3.1.1 | 3.1.2 | S | Low |
@@ -308,7 +309,7 @@ Upgrade policy:
 - Prefer maintained package releases over permanent Pub-cache or Gradle workarounds.
 - Audio packages may be upgraded for compatibility, but `just_audio` remains on all current platforms and no playback logic is rewritten.
 - BLE/MIDI packages are upgraded only for verified compatibility or a concrete defect; vendored local fixes and Windows BLE behavior must be preserved.
-- Keep Android `minSdk 19` initially. Stop and request approval if an upgrade requires a higher value. Flutter 3.50.1 itself resolves `flutter.minSdkVersion` to 24, so this constraint is now an explicit approval gate.
+- Keep Android `minSdk 19` initially. Stop and request approval if an upgrade requires a higher value. Flutter 3.50.1 itself resolves `flutter.minSdkVersion` to 24 and auto-restores it after an explicit 19; the user approved the effective value 24 before dependency work continued. No `skipDependencyChecks` override was introduced.
 
 Acceptance:
 
@@ -329,11 +330,13 @@ Acceptance:
 - Windows debug build reaches Dart compilation and fails in the current dependency set on `win32 4.1.4` (`UnmodifiableUint8ListView` removed in Dart 3.14) and `screenshot 2.5.0` (`ViewConfiguration(size:)` removed in Flutter 3.50).
 - Android debug build in the current dependency set fails on removed v1 embedding APIs in hosted `path_provider_android`, `url_launcher_android`, and `permission_handler_android`; after temporary cache-only patches, further blockers appeared in `audio_session`/`just_audio` AAR metadata, `package_info_plus` Kotlin null-safety, and stale Kotlin JVM-target validation metadata.
 - Temporary Pub-cache-only compatibility probes produced both `build\windows\x64\runner\Debug\AlmightyAmp.exe` and `build\app\outputs\flutter-apk\app-debug.apk`, proving there are no remaining project-code blockers. All cache files were restored immediately; no permanent cache patch was kept.
-- Under the revised strategy, these findings are being resolved through maintained dependency upgrades instead of permanent workarounds. The merged phase is not complete until both builds pass from the repository state.
+- Under the revised strategy, these findings were resolved through maintained dependency upgrades where available; the unmaintained `on_audio_query_android` compileSdk metadata is normalized in the repository Gradle script. The merged phase was not complete until both builds passed from the repository state.
 - Dependency batch 1 completed: `screenshot 2.5.0 → 3.0.0`, `device_info_plus 8.2.2 → 12.4.0`, `package_info_plus 4.2.0 → 8.3.1`, `share_plus 7.2.2 → 12.0.2`, `wakelock_plus 1.1.6 → 1.3.3` (exact), and transitive `win32 4.1.4 → 5.15.0`. Versions that would raise platform-plugin minimums above 19 were deliberately not selected. Pub get, scoped analyzer, three affected test files, and Windows debug build all passed; see `MIGRATION_NOTES.md` for the full record.
 - Dependency batch 2 completed: `path_provider 2.1.4 → 2.1.6`, `url_launcher 6.3.0 → 6.3.3`, `permission_handler 10.4.5 → 12.0.3`, plus explicit platform overrides `path_provider_android 2.2.16` and `url_launcher_android 6.3.15`. Pub get and scoped analyzer passed; Android build no longer hits v1 embedding errors and advanced to the `audio_session` AAR metadata blocker.
 - Dependency batch 3 completed: `just_audio 0.9.42 → 0.9.46` and transitive `audio_session 0.1.21 → 0.1.25`. Pub get, scoped analyzer, 58 non-`widget_test.dart` tests, and the Windows debug build passed; Android advanced past `audio_session` and stopped at `flutter_keyboard_visibility 5.4.1` (compiled against android-31).
-- Execution is stopped at the minSdk gate: Flutter 3.50.1 resolves `flutter.minSdkVersion` to 24, rejects values below 23, and auto-restores `flutter.minSdkVersion` after an explicit `minSdk = 19`. Approval is required before continuing with `flutter_keyboard_visibility` and any further Android dependency work.
+- Execution stopped at the minSdk gate: Flutter 3.50.1 resolves `flutter.minSdkVersion` to 24, rejects values below 23, and auto-restores `flutter.minSdkVersion` after an explicit `minSdk = 19`. The user approved the effective value 24 before continuing.
+- Dependency batch 4 completed: `flutter_keyboard_visibility 5.4.1 → 7.0.1` by override, with platform packages moved to 2.x/3.x, plus repository-side `compileSdk` normalization to 36 for Android library plugins with stale metadata. Pub get, scoped analyzer, tests, Windows debug build, and Android debug build passed from repository state; see `MIGRATION_NOTES.md` for full results and logs.
+- Phase 2 acceptance is complete: both Windows and Android debug builds pass from repository state without Pub-cache patches, and the scoped analyzer remains at baseline. Execution is stopped before Phase 3 pending explicit approval.
 
 ### Phase 3 — Audio abstraction design
 

@@ -25,12 +25,15 @@ import java.io.File;
 import java.util.List;
 import java.io.InputStream;
 
+import androidx.annotation.NonNull;
+import io.flutter.embedding.engine.plugins.FlutterPlugin;
+import io.flutter.embedding.engine.plugins.activity.ActivityAware;
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler;
 import io.flutter.plugin.common.MethodChannel.Result;
 import io.flutter.plugin.common.PluginRegistry;
-import io.flutter.plugin.common.PluginRegistry.Registrar;
 
 import static android.app.Activity.RESULT_CANCELED;
 import static android.app.Activity.RESULT_OK;
@@ -46,7 +49,7 @@ import com.google.zxing.Reader;
 /**
  * QrUtilsPlugin
  */
-public class QrUtilsPlugin implements MethodCallHandler, PluginRegistry.ActivityResultListener {
+public class QrUtilsPlugin implements FlutterPlugin, ActivityAware, MethodCallHandler, PluginRegistry.ActivityResultListener {
     /**
      * Plugin registration.
      */
@@ -59,16 +62,47 @@ public class QrUtilsPlugin implements MethodCallHandler, PluginRegistry.Activity
 
 
     private Activity activity;
+    private MethodChannel channel;
+    private ActivityPluginBinding activityBinding;
 
-    public QrUtilsPlugin(Activity activity) {
-        this.activity = activity;
+    @Override
+    public void onAttachedToEngine(@NonNull FlutterPlugin.FlutterPluginBinding binding) {
+        channel = new MethodChannel(binding.getBinaryMessenger(), METHOD_CHANNEL);
+        channel.setMethodCallHandler(this);
     }
 
-    public static void registerWith(Registrar registrar) {
-        final MethodChannel channel = new MethodChannel(registrar.messenger(), METHOD_CHANNEL);
-        QrUtilsPlugin cameraPlugin = new QrUtilsPlugin(registrar.activity());
-        registrar.addActivityResultListener(cameraPlugin);
-        channel.setMethodCallHandler(cameraPlugin);
+    @Override
+    public void onDetachedFromEngine(@NonNull FlutterPlugin.FlutterPluginBinding binding) {
+        if (channel != null) {
+            channel.setMethodCallHandler(null);
+        }
+        channel = null;
+    }
+
+    @Override
+    public void onAttachedToActivity(@NonNull ActivityPluginBinding binding) {
+        activity = binding.getActivity();
+        activityBinding = binding;
+        binding.addActivityResultListener(this);
+    }
+
+    @Override
+    public void onDetachedFromActivityForConfigChanges() {
+        onDetachedFromActivity();
+    }
+
+    @Override
+    public void onReattachedToActivityForConfigChanges(@NonNull ActivityPluginBinding binding) {
+        onAttachedToActivity(binding);
+    }
+
+    @Override
+    public void onDetachedFromActivity() {
+        if (activityBinding != null) {
+            activityBinding.removeActivityResultListener(this);
+        }
+        activityBinding = null;
+        activity = null;
     }
 
     @Override

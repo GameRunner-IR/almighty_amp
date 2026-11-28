@@ -466,7 +466,7 @@ class _TracksPageState extends State<TracksPage>
                   children: [
                     Center(
                         child: Text("No Tracks",
-                            style: Theme.of(context).textTheme.bodyText1)),
+                            style: Theme.of(context).textTheme.bodyLarge)),
                     ListView.builder(
                       controller: scrollController,
                       itemCount: TrackData().tracks.length,

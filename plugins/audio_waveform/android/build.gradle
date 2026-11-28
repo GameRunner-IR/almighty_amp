@@ -1,16 +1,9 @@
+plugins {
+    id 'com.android.library'
+}
+
 group 'com.tuntori.audio_waveform'
 version '1.0'
-
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
-
-    dependencies {
-        classpath 'com.android.tools.build:gradle:4.1.0'
-    }
-}
 
 rootProject.allprojects {
     repositories {
@@ -19,14 +12,13 @@ rootProject.allprojects {
     }
 }
 
-apply plugin: 'com.android.library'
-
 android {
-    compileSdkVersion 31
+    namespace 'com.tuntori.audio_waveform'
+    compileSdk 36
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     defaultConfig {

@@ -16,5 +16,9 @@ dev_dependencies:
 
 flutter:
   plugin:
-    androidPackage: com.audio_picker.audio_picker
-    pluginClass: AudioPickerPlugin
+    platforms:
+      android:
+        package: com.audio_picker.audio_picker
+        pluginClass: AudioPickerPlugin
+      ios:
+        pluginClass: AudioPickerPlugin

@@ -10,7 +10,6 @@ import io.flutter.plugin.common.MethodChannel.MethodCallHandler;
 import io.flutter.plugin.common.MethodChannel.Result;
 import android.os.Handler;
 import java.util.List;
-import io.flutter.plugin.common.PluginRegistry.Registrar;
 
 /** AudioWaveformPlugin */
 public class AudioWaveformPlugin implements FlutterPlugin, MethodCallHandler {

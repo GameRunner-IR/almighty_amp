@@ -1,6 +1,3 @@
-group 'com.boskokg.flutter_blue_plus'
-version '1.0'
-
 buildscript {
     repositories {
         google()
@@ -8,10 +5,16 @@ buildscript {
     }
 
     dependencies {
-        classpath 'com.android.tools.build:gradle:7.1.0'
-        classpath 'com.google.protobuf:protobuf-gradle-plugin:0.8.17'
+        classpath 'com.google.protobuf:protobuf-gradle-plugin:0.9.5'
     }
 }
+
+plugins {
+    id 'com.android.library'
+}
+
+group 'com.boskokg.flutter_blue_plus'
+version '1.0'
 
 rootProject.allprojects {
     repositories {
@@ -20,15 +23,15 @@ rootProject.allprojects {
     }
 }
 
-apply plugin: 'com.android.library'
 apply plugin: 'com.google.protobuf'
 
 android {
-    compileSdkVersion 31
+    namespace 'com.boskokg.flutter_blue_plus'
+    compileSdk 36
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     defaultConfig {

@@ -184,7 +184,7 @@ class _ChannelSelectorState extends State<ChannelSelector> {
   }
 
   /// Pro Scene selectors for devices that store several patches inside one
-  /// physical preset (Mighty 20 MKII).
+  /// physical preset (Mighty MKII family).
   Widget _createProSceneBar() {
     final device = widget.device;
     final scenesCount = device.proScenesCount;
@@ -298,7 +298,7 @@ class _ChannelSelectorState extends State<ChannelSelector> {
         break;
       case 3:
         // Presets are indexed by patch, not by physical channel. They differ
-        // on the Mighty 20 MKII (7 physical presets x 3 Pro Scenes).
+        // on Mighty MKII devices (7 physical presets x 3 Pro Scenes).
         var qr = widget.device.channelToQR(widget.device.selectedNuxIndex);
         var name = widget.device.deviceControl.presetName;
         Image img = await QrUtils.generateQR(qr);
@@ -365,7 +365,7 @@ class _ChannelSelectorState extends State<ChannelSelector> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Some effects from the Plug Pro preset are not supported on Mighty 20 MKII. They were turned off during import.',
+                  'Some effects from the Plug Pro preset are not supported on this device. They were turned off during import.',
                 ),
                 const SizedBox(height: 12),
                 for (final w in warnings) ...[

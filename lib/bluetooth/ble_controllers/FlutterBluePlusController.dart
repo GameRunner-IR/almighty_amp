@@ -98,6 +98,9 @@ class FlutterBluePlusController extends BLEController {
     ).then((_) {
       //if device is not connected after the search - set to idle
       if (_device == null) setMidiSetupStatus(MidiSetupStatus.deviceIdle);
+    }).catchError((Object e, StackTrace stackTrace) {
+      debugPrint("Bluetooth scan failed: $e\n$stackTrace");
+      if (_device == null) setMidiSetupStatus(MidiSetupStatus.deviceIdle);
     });
   }
 

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:almighty_amp/UI/app_tabs.dart';
 import 'package:almighty_amp/UI/pages/drumsPage.dart';
+import 'package:almighty_amp/UI/pages/mk2LooperPage.dart';
 import 'package:almighty_amp/UI/utils.dart';
 import 'package:almighty_amp/UI/widgets/NuxAppBar.dart';
 
@@ -37,7 +39,8 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
   late BuildContext dialogContext;
   late TabController controller;
   late TabVisibilityController _visibilityController;
-  late final List<Widget> _tabs;
+  late List<AppTab> _appTabs;
+  late List<Widget> _tabs;
 
   bool isBottomDrawerOpen = false;
 
@@ -61,17 +64,12 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
 
     super.initState();
 
-    _visibilityController = TabVisibilityController(5);
+    // Handlers are indexed by tab position; Presets stays at index 1 and the
+    // Looper is inserted before Settings, so six slots cover every layout.
+    _visibilityController = TabVisibilityController(6);
 
-    //add 5 pages widgets
-    _tabs = [
-      const PresetEditor(),
-      PresetList(
-          visibilityEventHandler: _visibilityController.getEventHandler(1)),
-      const DrumsPage(),
-      const JamTracks(),
-      const Settings(),
-    ];
+    _appTabs = appTabsForDevice(NuxDeviceControl.instance().device);
+    _tabs = _createTabs(_appTabs);
 
     controller =
         TabController(initialIndex: 0, length: _tabs.length, vsync: this);
@@ -87,6 +85,27 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
     NuxDeviceControl.instance().addListener(onDeviceChanged);
 
     BLEMidiHandler.instance().initBle(bleErrorHandler);
+  }
+
+  List<Widget> _createTabs(List<AppTab> tabs) {
+    return tabs.map((tab) {
+      switch (tab) {
+        case AppTab.editor:
+          return const PresetEditor();
+        case AppTab.presets:
+          return PresetList(
+              visibilityEventHandler:
+                  _visibilityController.getEventHandler(1));
+        case AppTab.drums:
+          return const DrumsPage();
+        case AppTab.jamTracks:
+          return const JamTracks();
+        case AppTab.looper:
+          return const MightyMk2LooperPage();
+        case AppTab.settings:
+          return const Settings();
+      }
+    }).toList();
   }
 
   void bleErrorHandler(BleError error, dynamic data) {
@@ -123,8 +142,9 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    super.dispose();
     NuxDeviceControl.instance().removeListener(onDeviceChanged);
+    controller.dispose();
+    super.dispose();
   }
 
   void onConnectionTimeout() async {
@@ -230,6 +250,20 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
   }
 
   void onDeviceChanged() {
+    final newTabs = appTabsForDevice(NuxDeviceControl.instance().device);
+    if (newTabs.length != _appTabs.length) {
+      // Preserve the selected page when Looper is inserted or removed.
+      final currentTab = _appTabs[_currentIndex];
+      final newIndex = newTabs.indexOf(currentTab);
+      _currentIndex = newIndex >= 0
+          ? newIndex
+          : clampTabIndex(_currentIndex, newTabs.length);
+      _appTabs = newTabs;
+      _tabs = _createTabs(_appTabs);
+      controller.dispose();
+      controller = TabController(
+          initialIndex: _currentIndex, length: _tabs.length, vsync: this);
+    }
     setState(() {});
   }
 
@@ -267,7 +301,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
                       AppDrawer(
                         onSwitchPageIndex: _onSwitchPageIndex,
                         currentIndex: _currentIndex,
-                        totalTabs: _tabs.length,
+                        tabs: _appTabs,
                       ),
                     Expanded(
                       child: layoutMode == LayoutMode.navBar
@@ -295,6 +329,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
                     onVerticalDragUpdate: _onBottomBarSwipe,
                     child: BottomBar(
                       index: _currentIndex,
+                      tabs: _appTabs,
                       onTap: _onSwitchPageIndex,
                     ),
                   )

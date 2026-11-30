@@ -80,7 +80,7 @@ class NuxMightyPlugPro extends NuxReorderableDevice<PlugProPreset>
   PlugProVersion version = PlugProVersion.PlugPro1;
 
   /// Whether this device understands the Plug Pro `speccmd_auxeqsave` SysEx.
-  /// The Mighty 20 MKII does not: that command resets its AUX EQ to raw `15`
+  /// Mighty MKII devices do not: that command resets their AUX EQ to raw `15`
   /// (-10.5 dB) instead of storing the live CC values.
   bool get supportsBTEQGroupSave => true;
 
@@ -287,7 +287,7 @@ class NuxMightyPlugPro extends NuxReorderableDevice<PlugProPreset>
     _communication.setUsbDryWet(vol);
   }
 
-  // Only the Mighty 20 MKII implements the global USB Cab Sim setting.
+  // Mighty MKII devices implement the global USB Cab Sim setting.
   @override
   void setUsbCabSim(bool enabled) {}
 

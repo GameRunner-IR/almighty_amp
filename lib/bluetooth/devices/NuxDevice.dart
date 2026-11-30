@@ -70,6 +70,11 @@ abstract class NuxDevice extends ChangeNotifier {
   bool get longChannelNames;
   bool get cabinetSupport;
   bool get hackableIRs;
+
+  /// Whether the device responds to Plug Pro IR-name requests.
+  /// Mighty MKII-family devices do not implement this request.
+  bool get supportsIRNames => true;
+
   int get cabinetSlotIndex;
   bool get presetSaveSupport;
   bool get reorderableFXChain;
@@ -77,6 +82,10 @@ abstract class NuxDevice extends ChangeNotifier {
   bool get nativeActiveChannelsSupport;
   ValueFormatter? get decibelFormatter => null;
   bool get jamTrackChannelChange => false;
+
+  /// Whether this device exposes the dedicated Mighty MKII Looper tab.
+  /// The Looper is shared by all MKII models and hidden everywhere else.
+  bool get supportsLooperTab => false;
 
   /// Whether the global Settings page shows automatic cabinet matching.
   /// Devices without cabinet switching can override this to hide the option.
@@ -152,9 +161,9 @@ abstract class NuxDevice extends ChangeNotifier {
 
   /// Maps a stored patch index to its physical channel index.
   ///
-  /// Saved presets use [selectedNuxIndex] as their "channel". On the Mighty 20
-  /// MKII that is `preset * 3 + scene` (0-20), while UI colour lists only have
-  /// one entry per physical preset (0-6).
+  /// Saved presets use [selectedNuxIndex] as their "channel". On Mighty MKII
+  /// devices that is `preset * 3 + scene` (0-20), while UI colour lists only
+  /// have one entry per physical preset (0-6).
   int colorChannelIndex(int patchIndex) {
     final channel = patchIndex ~/ proScenesCount;
     return channel.clamp(0, channelsCount - 1);
@@ -561,7 +570,7 @@ abstract class NuxDevice extends ChangeNotifier {
 
   /// Exports the patch stored at [channel], which is an index into [presets].
   ///
-  /// Devices with Pro Scenes (Mighty 20 MKII) have more patches than physical
+  /// Devices with Pro Scenes (Mighty MKII family) have more patches than physical
   /// channels, so callers must pass [selectedNuxIndex], not [selectedChannel].
   String channelToQR(int channel) {
     var data = presets[channel].createNuxDataFromPreset();

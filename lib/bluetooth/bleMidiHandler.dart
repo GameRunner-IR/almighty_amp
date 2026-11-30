@@ -9,6 +9,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'ble_controllers/DummyBLEController.dart';
 import 'ble_controllers/FlutterBluePlusController.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../platform/android_ble_permissions.dart';
 import '../platform/platformUtils.dart';
 import 'ble_controllers/BLEController.dart';
 import 'ble_controllers/WebBleController.dart';
@@ -77,50 +78,46 @@ class BLEMidiHandler {
     }
   }
 
-  initBle(BluetoothErrorCallback onError) async {
+  Future<void> initBle(BluetoothErrorCallback onError) async {
     var deviceInfoPlugin = DeviceInfoPlugin();
     bool noLocationNeeded = false;
 
     //TODO: what happens with iOS?
     if (PlatformUtils.isAndroid) {
       final androidInfo = await deviceInfoPlugin.androidInfo;
-      noLocationNeeded = (androidInfo.version.sdkInt) >= 31;
-    }
+      final sdkInt = androidInfo.version.sdkInt;
+      noLocationNeeded = sdkInt >= AndroidBlePermissions.android12Sdk;
 
-    if (PlatformUtils.isMobile) {
+      final result = await AndroidBlePermissions.ensureGranted(sdkInt);
+      if (!result.granted) {
+        _granted = false;
+        _permanentlyDenied = result.permanentlyDenied;
+        debugPrint('BLE permission check failed: ${result.diagnostic}');
+        onError(
+          noLocationNeeded
+              ? BleError.scanPermissionDenied
+              : BleError.permissionDenied,
+          result.diagnostic,
+        );
+        return;
+      }
+    } else if (PlatformUtils.isMobile) {
       PermissionStatus pStatus;
       bool askOneTime = false;
-      if (noLocationNeeded) {
-        pStatus = await Permission.bluetoothScan.status;
-        if (!pStatus.isGranted) {
-          pStatus = await Permission.bluetoothScan.request();
-        }
-        if (!pStatus.isGranted) {
-          onError(BleError.scanPermissionDenied, pStatus);
-          return;
-        }
-
-        pStatus = await Permission.bluetoothConnect.status;
-        if (!pStatus.isGranted) {
-          pStatus = await Permission.bluetoothConnect.request();
-        }
-        if (!pStatus.isGranted) onError(BleError.scanPermissionDenied, pStatus);
-      } else {
-        do {
-          if (PlatformUtils.isIOS) break;
-          pStatus = await Permission.location.status;
-          if (pStatus.isGranted) break;
-          if (!askOneTime) {
-            pStatus = await Permission.location.request();
-            if (pStatus.isPermanentlyDenied) _permanentlyDenied = true;
-            askOneTime = true;
-            if (!pStatus.isGranted) {
-              onError(BleError.permissionDenied, pStatus);
-            }
+      do {
+        if (PlatformUtils.isIOS) break;
+        pStatus = await Permission.location.status;
+        if (pStatus.isGranted) break;
+        if (!askOneTime) {
+          pStatus = await Permission.location.request();
+          if (pStatus.isPermanentlyDenied) _permanentlyDenied = true;
+          askOneTime = true;
+          if (!pStatus.isGranted) {
+            onError(BleError.permissionDenied, pStatus);
           }
-          Future.delayed(const Duration(milliseconds: 500));
-        } while (!pStatus.isGranted);
-      }
+        }
+        Future.delayed(const Duration(milliseconds: 500));
+      } while (!pStatus.isGranted);
     }
     debugPrint("BLE permissions granted!");
     _granted = true;

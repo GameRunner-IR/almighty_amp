@@ -16,6 +16,8 @@ import 'devices/NuxConstants.dart';
 import 'devices/NuxDevice.dart';
 import 'devices/NuxMighty2040BT.dart';
 import 'devices/NuxMighty20Mk2.dart';
+import 'devices/NuxMighty40Mk2.dart';
+import 'devices/NuxMighty60Mk2.dart';
 import 'devices/NuxMightyLite.dart';
 import 'devices/NuxMightyLiteMk2.dart';
 import 'devices/NuxMightyPlugAir.dart';
@@ -116,6 +118,10 @@ class NuxDeviceControl extends ChangeNotifier {
   Stream<int> get batteryPercentage => _batteryPercentage.stream;
 
   bool get isConnected => _midiHandler.connectedDevice != null;
+
+  /// Remote id of the amp whose connection attempt is still in flight.
+  /// Repeated advertisements of the same device are ignored while it is set.
+  String? _pendingConnectionId;
 
   //list of all different nux devices
   final List<NuxDevice> _deviceInstances = <NuxDevice>[];
@@ -254,6 +260,8 @@ class NuxDeviceControl extends ChangeNotifier {
     _deviceInstances.add(NuxMighty8BT(this));
     _deviceInstances.add(NuxMighty2040BT(this));
     _deviceInstances.add(NuxMighty20Mk2(this));
+    _deviceInstances.add(NuxMighty40Mk2(this));
+    _deviceInstances.add(NuxMighty60Mk2(this));
     _deviceInstances.add(NuxMightyLite(this));
     _deviceInstances.add(NuxMightyLiteMk2(this));
 
@@ -290,11 +298,12 @@ class NuxDeviceControl extends ChangeNotifier {
         for (var dev in _midiHandler.nuxDevices) {
           //don't autoconnect on manual scan
           if (!_midiHandler.manualScan) {
-            _midiHandler.connectToDevice(dev.device);
+            _connectAmpDevice(dev.device);
           }
         }
         break;
       case MidiSetupStatus.deviceConnected:
+        _pendingConnectionId = null;
         _clearDeviceStack();
 
         //find which device connected
@@ -310,6 +319,7 @@ class NuxDeviceControl extends ChangeNotifier {
         }
         break;
       case MidiSetupStatus.deviceDisconnected:
+        _pendingConnectionId = null;
         _clearDeviceStack();
         updateDiagnosticsData(connected: false);
         notifyListeners();
@@ -317,6 +327,30 @@ class NuxDeviceControl extends ChangeNotifier {
         break;
       default:
         break;
+    }
+  }
+
+  /// Starts one connection per discovered amp.
+  ///
+  /// BLE advertisements repeat continuously, so the same remote id can be
+  /// reported many times while a connection is still being established. The
+  /// pending id guard keeps the caller in step with the controller's guard.
+  Future<void> _connectAmpDevice(BLEDevice device) async {
+    final id = device.id;
+    if (_pendingConnectionId == id) return;
+    if (_midiHandler.connectedDevice != null) return;
+
+    _pendingConnectionId = id;
+    try {
+      await _midiHandler.connectToDevice(device);
+    } catch (e) {
+      debugPrint('NuxDeviceControl: connection attempt failed: $e');
+    } finally {
+      // Only release a guard that still belongs to this attempt and only when
+      // it did not end in a usable connection. A newer attempt keeps its guard.
+      if (_pendingConnectionId == id && _midiHandler.connectedDevice == null) {
+        _pendingConnectionId = null;
+      }
     }
   }
 

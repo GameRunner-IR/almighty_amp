@@ -167,8 +167,12 @@ class Mighty20Mk2Preset extends PlugProPreset {
   }
 
   @override
-  Color get channelColor => channelColorsList[(channel ~/ 3) % channelColorsList.length];
+  Color get channelColor {
+    final scenes = device.proScenesCount > 0 ? device.proScenesCount : 1;
+    return channelColorsList[(channel ~/ scenes) % channelColorsList.length];
+  }
 
+  @override
   List<int> get visibleSlotIndices {
     final slots = <int>[];
     for (int i = 0; i < processorAtSlot.length; i++) {

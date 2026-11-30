@@ -2,15 +2,18 @@
 // This code is licensed under MIT license (see LICENSE.md for details)
 
 import 'package:flutter/material.dart';
-import 'package:almighty_amp/UI/mightierIcons.dart';
+
+import 'package:almighty_amp/UI/app_tabs.dart';
 
 class BottomBar extends StatefulWidget {
   final void Function(int) onTap;
   final int index;
+  final List<AppTab> tabs;
 
   const BottomBar({
     Key? key,
     required this.index,
+    required this.tabs,
     required this.onTap,
   }) : super(key: key);
 
@@ -24,27 +27,12 @@ class _BottomBarState extends State<BottomBar> {
     return BottomNavigationBar(
       currentIndex: widget.index,
       onTap: widget.onTap,
-      items: const [
-        BottomNavigationBarItem(
-          icon: Icon(MightierIcons.sliders),
-          label: "Editor",
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.list),
-          label: "Presets",
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(MightierIcons.drum),
-          label: "Drums",
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.queue_music),
-          label: "JamTracks",
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.settings),
-          label: "Settings",
-        ),
+      items: [
+        for (final tab in widget.tabs)
+          BottomNavigationBarItem(
+            icon: Icon(tab.icon),
+            label: tab.label,
+          ),
       ],
     );
   }

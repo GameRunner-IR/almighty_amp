@@ -22,6 +22,11 @@ abstract class Preset {
   String channelName;
   Color get channelColor => channelColorsList[channel];
   List<Color> get channelColorsList => PresetConstants.channelColorsPlug;
+
+  /// Optional explicit UI slot list for presets that hide hardware slots.
+  /// A null value means every effects-chain slot is visible.
+  List<int>? get visibleSlotIndices => null;
+
   List<Amplifier> get amplifierList;
   List<Cabinet>? get cabinetList => null;
 

@@ -4,7 +4,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:almighty_amp/bluetooth/devices/NuxDevice.dart';
 
-import '../../../bluetooth/devices/presets/Mighty20Mk2Preset.dart';
 import '../../../bluetooth/devices/presets/Preset.dart';
 import 'EffectChainButton.dart';
 
@@ -31,13 +30,13 @@ class EffectChainBar extends StatelessWidget {
       : super(key: key);
 
   List<int> get _visibleSlotIndices {
-    final indices = preset is Mighty20Mk2Preset
-        ? (preset as Mighty20Mk2Preset).visibleSlotIndices
-        : List<int>.generate(device.effectsChainLength, (i) => i);
+    final indices = preset.visibleSlotIndices ??
+        List<int>.generate(device.effectsChainLength, (i) => i);
     // Some devices/firmware may report slots (e.g. WAH/SR) that are not
     // represented in the UI processor list; skip them to avoid null crashes.
     return indices
-        .where((i) => device.getProcessorInfoByFXID(preset.getFXIDFromSlot(i)) != null)
+        .where((i) =>
+            device.getProcessorInfoByFXID(preset.getFXIDFromSlot(i)) != null)
         .toList();
   }
 

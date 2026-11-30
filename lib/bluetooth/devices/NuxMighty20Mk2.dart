@@ -5,6 +5,7 @@ import 'NuxMightyPlugPro.dart';
 import 'communication/plugProCommunication.dart';
 import '../../platform/simpleSharedPrefs.dart';
 import 'effects/plug_pro/EQ.dart';
+import 'features/mk2Looper.dart';
 import 'presets/Mighty20Mk2Preset.dart';
 
 /// A Mighty 20 MKII patch: one physical preset and one Pro Scene inside it.
@@ -52,18 +53,29 @@ class Mk2Patch {
 /// Experimental alias for NUX Mighty 20 MKII (BLE name: NUX NGA-20).
 ///
 /// The MKII is currently treated as a Mighty Plug Pro at the application level:
-/// same communication implementation, preset model, effect definitions, UI and
-/// capabilities. Only the BLE identity and display name differ. Hardware
+/// same communication implementation, preset model, effect definitions and UI.
+/// The MKII family also adds the dedicated Looper page. Only the BLE identity
+/// and display name differ. Hardware
 /// limitations (if any) are to be discovered through testing on the device.
 ///
 /// On top of the Plug Pro model, the MKII exposes 21 patches: 7 physical
 /// presets, each with 3 Pro Scenes. A patch is recalled with a single MIDI
 /// Program Change whose number is `preset * 3 + scene`.
-class NuxMighty20Mk2 extends NuxMightyPlugPro {
+class NuxMighty20Mk2 extends NuxMightyPlugPro with Mk2Looper {
   /// Number of Pro Scenes stored inside every physical preset.
   static const proScenesPerPreset = Mk2Patch.scenesPerPreset;
 
+  /// Shared preset identity for the whole Mighty MKII family. Keeping this
+  /// stable makes saved presets interchangeable between all MKII models.
+  static const String familyPresetClass = "mighty_20_mk2";
+
   Mk2Patch _patch = const Mk2Patch(0, 0);
+
+  /// Factory hook so family subclasses can supply their own preset class.
+  Mighty20Mk2Preset createPatchPreset(int channel, String channelName) {
+    return Mighty20Mk2Preset(
+        device: this, channel: channel, channelName: channelName);
+  }
 
   NuxMighty20Mk2(super.devControl) {
     // MKII has 21 patch slots (7 presets * 3 Pro Scenes).
@@ -74,8 +86,7 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro {
     }
     for (int i = 0; i < patchesCount; i++) {
       final patch = Mk2Patch.fromProgramNumber(i);
-      presets.add(Mighty20Mk2Preset(
-          device: this, channel: i, channelName: "${patch.preset + 1}"));
+      presets.add(createPatchPreset(i, "${patch.preset + 1}"));
     }
     // The MKII Bluetooth EQ is a Volume/Bass/Mid/Treble tone stack. Its
     // kSYX_BTSET reply is always raw 15, so the values are restored locally.
@@ -153,7 +164,7 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro {
   @override
   String get productStringId => "mighty_20_mk2";
   @override
-  String get presetClass => productStringId;
+  String get presetClass => familyPresetClass;
   @override
   String get productIconLabel => "20 MKII";
   @override
@@ -175,6 +186,12 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro {
 
   @override
   bool get hackableIRs => false;
+
+  @override
+  bool get supportsIRNames => false;
+
+  @override
+  bool get supportsLooperTab => true;
 
   @override
   int get deviceQRId => 21;
@@ -262,7 +279,6 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro {
   }
 
   @override
-  Mighty20Mk2Preset getCustomPreset(int channel) {
-    return Mighty20Mk2Preset(device: this, channel: channel, channelName: "");
-  }
+  Mighty20Mk2Preset getCustomPreset(int channel) =>
+      createPatchPreset(channel, "");
 }

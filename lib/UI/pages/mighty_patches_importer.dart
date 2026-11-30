@@ -209,7 +209,7 @@ class _MightyPatchesPageState extends State<MightyPatchesPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text(
-                      'Some effects from the Plug Pro preset are not supported on Mighty 20 MKII. They were turned off during import.',
+                      'Some effects from the Plug Pro preset are not supported on this device. They were turned off during import.',
                     ),
                     const SizedBox(height: 12),
                     for (final w in report.warnings) ...[

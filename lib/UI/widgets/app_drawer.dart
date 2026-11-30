@@ -1,25 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:almighty_amp/UI/mightierIcons.dart';
+import 'package:almighty_amp/UI/app_tabs.dart';
 import 'package:almighty_amp/UI/widgets/NuxAppBar.dart';
 import 'package:almighty_amp/UI/widgets/VolumeDrawer.dart';
-
-final _tiles = <TileModel>[
-  const TileModel(0, 'Editor', MightierIcons.sliders),
-  const TileModel(1, 'Presets', Icons.list),
-  const TileModel(2, 'Drums', MightierIcons.drum),
-  const TileModel(3, 'Jam Tracks', Icons.queue_music),
-  const TileModel(4, 'Settings', Icons.settings),
-];
 
 class AppDrawer extends StatefulWidget {
   final void Function(int) onSwitchPageIndex;
   final int currentIndex;
-  final int totalTabs;
+  final List<AppTab> tabs;
 
   const AppDrawer({
     required this.onSwitchPageIndex,
     required this.currentIndex,
-    required this.totalTabs,
+    required this.tabs,
     Key? key,
   }) : super(key: key);
 
@@ -86,36 +78,14 @@ class _AppDrawerState extends State<AppDrawer> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _DrawerTile(
-                        tileIndex: 0,
-                        onSwitchPageIndex: widget.onSwitchPageIndex,
-                        currentIndex: widget.currentIndex,
-                        expanded: expandChildren,
-                      ),
-                      _DrawerTile(
-                        tileIndex: 1,
-                        onSwitchPageIndex: widget.onSwitchPageIndex,
-                        currentIndex: widget.currentIndex,
-                        expanded: expandChildren,
-                      ),
-                      _DrawerTile(
-                        tileIndex: 2,
-                        onSwitchPageIndex: widget.onSwitchPageIndex,
-                        currentIndex: widget.currentIndex,
-                        expanded: expandChildren,
-                      ),
-                      _DrawerTile(
-                        tileIndex: 3,
-                        onSwitchPageIndex: widget.onSwitchPageIndex,
-                        currentIndex: widget.currentIndex,
-                        expanded: expandChildren,
-                      ),
-                      _DrawerTile(
-                        tileIndex: 4,
-                        onSwitchPageIndex: widget.onSwitchPageIndex,
-                        currentIndex: widget.currentIndex,
-                        expanded: expandChildren,
-                      ),
+                      for (var i = 0; i < widget.tabs.length; i++)
+                        _DrawerTile(
+                          tileIndex: i,
+                          tab: widget.tabs[i],
+                          onSwitchPageIndex: widget.onSwitchPageIndex,
+                          currentIndex: widget.currentIndex,
+                          expanded: expandChildren,
+                        ),
                     ],
                   ),
                 ),
@@ -138,6 +108,7 @@ class _AppDrawerState extends State<AppDrawer> {
 
 class _DrawerTile extends StatelessWidget {
   final int tileIndex;
+  final AppTab tab;
   final int currentIndex;
   final bool expanded;
   final void Function(int p1) onSwitchPageIndex;
@@ -147,6 +118,7 @@ class _DrawerTile extends StatelessWidget {
       required this.onSwitchPageIndex,
       required this.currentIndex,
       required this.tileIndex,
+      required this.tab,
       required this.expanded})
       : super(key: key);
 
@@ -158,13 +130,8 @@ class _DrawerTile extends StatelessWidget {
     if (expanded) {
       return ListTile(
         selected: tileIndex == currentIndex,
-        title: Text(
-          _tiles.elementAt(tileIndex).title,
-          // textAlign: TextAlign.right,
-        ),
-        leading: Icon(
-          _tiles.elementAt(tileIndex).icon,
-        ),
+        title: Text(tab.label),
+        leading: Icon(tab.icon),
         minLeadingWidth: 10,
         onTap: () => onSwitchPageIndex(tileIndex),
       );
@@ -174,19 +141,10 @@ class _DrawerTile extends StatelessWidget {
         child: IconButton(
             onPressed: () => onSwitchPageIndex(tileIndex),
             icon: Icon(
-              _tiles.elementAt(tileIndex).icon,
+              tab.icon,
               color: color,
             )),
       );
     }
   }
-}
-
-@immutable
-class TileModel {
-  final int index;
-  final String title;
-  final IconData icon;
-
-  const TileModel(this.index, this.title, this.icon);
 }

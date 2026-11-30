@@ -23,7 +23,7 @@ class PlugProCommunication extends DeviceCommunication {
   StreamController<List<int>>? _bluetoothEQReceived;
   Stream<List<int>>? get bluetoothEQStream => _bluetoothEQReceived?.stream;
 
-  /// True only for the Mighty 20 MKII, whose USB settings are kept locally
+  /// True for Mighty MKII devices, whose USB settings are kept locally
   /// because its `SYSTEMSET` reply does not carry the live Plug Pro values.
   bool get _isMK2Usb =>
       device is NuxMightyPlugPro &&
@@ -129,7 +129,7 @@ class PlugProCommunication extends DeviceCommunication {
         device.deviceControl.sendBLEData(requestCurrentChannel());
         break;
       case 2:
-        if (device.productStringId == "mighty_20_mk2") {
+        if (!device.supportsIRNames) {
           debugPrint("IR names connection step skipped (unsupported device)");
           connectionStepReady();
         } else {
@@ -304,7 +304,7 @@ class PlugProCommunication extends DeviceCommunication {
 
   /// Builds the effect-chain order payload.
   ///
-  /// The Mighty 20 MKII has no CAB block. The official app uses id 0 (Wah) in
+  /// Mighty MKII devices have no CAB block. The official app uses id 0 (Wah) in
   /// that slot; sending the Plug Pro CAB id freezes the amp until it is
   /// power-cycled. Unknown ids are passed through so a QR-imported Wah slot is
   /// not silently dropped from the chain.
@@ -831,6 +831,10 @@ class PlugProCommunication extends DeviceCommunication {
   }
 
   void _handleLooperCC(int ccNumber, int value) {
+    // Only Mighty Space has established feedback for these messages. Mighty
+    // MKII devices use their own local Looper state, so incoming CC echoes
+    // must not be interpreted here.
+    if (device is! NuxMightySpace) return;
     switch (ccNumber) {
       case MidiCCValuesPro.LOOPLEVEL:
         config.looperData.loopLevel = value.toDouble();
@@ -846,7 +850,8 @@ class PlugProCommunication extends DeviceCommunication {
   }
 
   void _handleLooperSysEx(List<int> data) {
-    if (data[0] != 2) return;
+    // Mighty MKII Looper feedback is not interpreted; see _handleLooperCC.
+    if (device is! NuxMightySpace || data[0] != 2) return;
     config.looperData.loopLevel = data[1].toDouble();
     _handleLooperState(data[2]);
     config.looperData.loopRecordMode = data[3];

@@ -286,7 +286,7 @@ class EQTenBandBT extends EQ {
   int get nuxIndex => 0;
 }
 
-/// Bluetooth EQ of the NUX Mighty 20 MKII.
+/// Bluetooth EQ of the NUX Mighty MKII family.
 ///
 /// Unlike the Mighty Plug Pro's 10-band graphic EQ, the MKII exposes only a
 /// Volume/Bass/Mid/Treble tone stack. Its kSYX_BTSET reply is a hardcoded raw

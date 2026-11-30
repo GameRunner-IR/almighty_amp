@@ -8,8 +8,13 @@ import 'package:pocketbase/pocketbase.dart';
 import 'customAuthStore.dart';
 
 class CloudManager extends ChangeNotifier {
-  final pb = PocketBase('https://mightier-amp.pockethost.io/',
-      authStore: CustomAuthStore());
+  // v0.26 clears the auth store on expired/invalidated tokens by default.
+  // The previous SDK kept the stored session until an explicit signOut(), so
+  // disable that new behavior to avoid unexpected logouts.
+  final pb = PocketBase(
+    'https://mightier-amp.pockethost.io/',
+    authStore: CustomAuthStore(),
+  )..autoClearAuthStore(false);
 
   /// private constructor
   CloudManager._();
@@ -20,7 +25,7 @@ class CloudManager extends ChangeNotifier {
   bool _signedIn = false;
   bool get signedIn => _signedIn;
 
-  String get userId => pb.authStore.model?.id ?? "";
+  String get userId => pb.authStore.record?.id ?? "";
   String get userIdFilter => 'user_id="${CloudManager.instance.userId}"';
 
   late final CloudStorageListener _storageListener = CloudStorageListener(pb);
@@ -74,7 +79,7 @@ class CloudManager extends ChangeNotifier {
   }
 
   _onAuthChange(AuthStoreEvent event) {
-    _signedIn = event.model != null;
+    _signedIn = event.record != null;
     notifyListeners();
   }
 

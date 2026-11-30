@@ -4,6 +4,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 
 // This must be included before many other Windows headers.
 #include <windows.h>
@@ -22,6 +23,16 @@
 #include <winrt/Windows.Media.Core.h>
 #include <winrt/Windows.Media.Playback.h>
 #include <winrt/Windows.System.h>
+// One line per method call is useful when working on the plugin and pure noise
+// in a shipped app — every setVolume, setSpeed, setPitch, setSkipSilence,
+// setLoopMode and setShuffleMode shows up in the user's log. Keep it for debug
+// builds, where NDEBUG is not defined. Real errors are logged either way.
+#ifndef NDEBUG
+#define JAW_TRACE(expr) do { std::cerr << expr << std::endl; } while (0)
+#else
+#define JAW_TRACE(expr) do { } while (0)
+#endif
+
 #define TO_MILLISECONDS(timespan) timespan.count() / 10000
 #define TO_MICROSECONDS(timespan) TO_MILLISECONDS(timespan) * 1000
 
@@ -88,7 +99,7 @@ public:
   JustAudioEventSink(JustAudioEventSink const&) = delete;
   JustAudioEventSink& operator=(JustAudioEventSink const&) = delete;
 
-  JustAudioEventSink::JustAudioEventSink(flutter::BinaryMessenger* messenger, const std::string& id) {
+  JustAudioEventSink(flutter::BinaryMessenger* messenger, const std::string& id) {
     auto event_channel =
       std::make_unique<flutter::EventChannel<flutter::EncodableValue>>(messenger, id, &flutter::StandardMethodCodec::GetInstance());
 
@@ -124,6 +135,19 @@ class AudioPlayer {
 private:
   // Read from WinRT callback threads, written from the platform thread.
   std::atomic<bool> disposed_{false};
+  bool engine_shutting_down_ = false;
+
+  // Whether `load` has ever been handled for this player.
+  //
+  // WinRT reports MediaPlaybackState::None while a source is being swapped in,
+  // not only when nothing is loaded: loadSource starts by clearing the playback
+  // list, which fires CurrentItemChanged with no media attached. Reporting that
+  // as `idle` tells just_audio the platform has gone away — it responds with
+  // _setPlatformActive(false), which aborts the load that is still in flight
+  // with PlayerInterruptedException('Loading interrupted') and leaves the app
+  // with no audio and no obvious reason why. Before any source has been set,
+  // None really does mean idle.
+  bool source_set_ = false;
 
   void Dispose() {
     if (disposed_) return;
@@ -133,7 +157,11 @@ private:
     mediaPlayer.MediaFailed(media_failed_token_);
     mediaPlaybackList.CurrentItemChanged(item_changed_token_);
     mediaPlaybackList.ItemFailed(item_failed_token_);
-    player_channel_->SetMethodCallHandler(nullptr);
+    // Not at engine shutdown: the messenger's engine is already gone, and
+    // unregistering dereferences it. The engine drops its handlers with it.
+    if (!engine_shutting_down_) {
+      player_channel_->SetMethodCallHandler(nullptr);
+    }
     event_sink_.reset();
     data_sink_.reset();
     mediaPlayer.Close();
@@ -146,6 +174,8 @@ public:
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> player_channel_;
   std::unique_ptr<JustAudioEventSink> event_sink_ = nullptr;
   std::unique_ptr<JustAudioEventSink> data_sink_ = nullptr;
+
+  bool buffering_progress_warned_ = false;
 
   // Drains on the platform thread, and outlives every player (see the plugin's
   // destructor), so holding it raw here would still be safe — the shared_ptr
@@ -181,10 +211,26 @@ public:
   winrt::event_token item_failed_token_{};
 
 public:
-  AudioPlayer::AudioPlayer(std::string idx, flutter::BinaryMessenger* messenger,
-                           std::shared_ptr<PlatformThreadDispatcher> dispatcher) {
+  AudioPlayer(std::string idx, flutter::BinaryMessenger* messenger,
+              std::shared_ptr<PlatformThreadDispatcher> dispatcher) {
     id = idx;
     dispatcher_ = std::move(dispatcher);
+
+    // Opt out of the System Media Transport Controls.
+    //
+    // MediaPlayer.CommandManager.IsEnabled defaults to true, so Windows
+    // auto-integrates every player with the SMTC: the OS shows a media flyout
+    // and routes hardware media keys straight to mediaPlayer. That is wrong for
+    // a platform implementation on two counts. The flyout is blank, because
+    // nothing here ever publishes a title, artist or artwork. And a media key
+    // moves the native player without telling the Dart side, so just_audio's
+    // `playing` — which it updates from our data events — flips underneath the
+    // app while the app's own transport state does not, leaving position math
+    // and any UI built on it out of sync.
+    //
+    // Callers that want OS controls should publish them deliberately, which on
+    // Flutter means audio_service. Leaving this on takes that choice away.
+    mediaPlayer.CommandManager().IsEnabled(false);
 
     // Set up channels
     player_channel_ =
@@ -280,7 +326,16 @@ public:
     });
   }
 
-  AudioPlayer::~AudioPlayer() {
+  ~AudioPlayer() {
+    Dispose();
+  }
+
+  // Disposes the player during engine shutdown, without touching the
+  // messenger. Only the plugin's destructor may call this: anywhere else the
+  // engine is alive, and the method channel would keep a handler pointing at a
+  // destroyed player.
+  void DisposeForEngineShutdown() {
+    engine_shutting_down_ = true;
     Dispose();
   }
 
@@ -288,31 +343,47 @@ public:
     return id == playerId;
   }
 
-  void AudioPlayer::HandleMethodCall(
+  void HandleMethodCall(
     const flutter::MethodCall<flutter::EncodableValue>& method_call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result
   ) {
     const auto* args = std::get_if<flutter::EncodableMap>(method_call.arguments());
 
-    std::cerr << "[just_audio_windows] Called " << method_call.method_name() << std::endl;
+    JAW_TRACE("[just_audio_windows] Called " << method_call.method_name());
 
     if (method_call.method_name().compare("load") == 0) {
       const auto* audioSourceData = std::get_if<flutter::EncodableMap>(ValueOrNull(*args, "audioSource"));
       const auto* initialPosition = std::get_if<int>(ValueOrNull(*args, "initialPosition"));
       const auto* initialIndex = std::get_if<int>(ValueOrNull(*args, "initialIndex"));
 
+      // Before loadSource, not after: clearing the playback list inside it
+      // already broadcasts a state event.
+      source_set_ = true;
+
+      // `catch (char* error)` caught nothing: no code here throws a raw string,
+      // while createMediaSource throws std::invalid_argument for a source type
+      // it does not support, and every WinRT call in this path can throw
+      // winrt::hresult_error. An uncaught C++ exception escaping a method-call
+      // handler calls std::terminate, so what should have been a catchable Dart
+      // error killed the process instead. The seeks moved inside the try for the
+      // same reason: they sat outside it, so a WinRT throw from either one had
+      // nothing to catch it either.
       try {
         loadSource(*audioSourceData);
-      } catch (char* error) {
-        return result->Error("load_error", error);
-      }
 
-      if (initialIndex != nullptr) {
-        seekToItem((uint32_t)*initialIndex);
-      }
+        if (initialIndex != nullptr) {
+          seekToItem((uint32_t)*initialIndex);
+        }
 
-      if (initialPosition != nullptr) {
-        seekToPosition(*initialPosition);
+        if (initialPosition != nullptr) {
+          seekToPosition(*initialPosition);
+        }
+      } catch (const winrt::hresult_error& error) {
+        return result->Error("load_error", winrt::to_string(error.message()));
+      } catch (const std::exception& error) {
+        return result->Error("load_error", error.what());
+      } catch (...) {
+        return result->Error("load_error", "Unknown error loading the audio source");
       }
 
       result->Success(flutter::EncodableMap());
@@ -494,7 +565,7 @@ public:
     }
   }
 
-  void AudioPlayer::loadSource(const flutter::EncodableMap& source) const& {
+  void loadSource(const flutter::EncodableMap& source) const& {
     if(disposed_) return;
     auto items = mediaPlaybackList.Items();
     items.Clear(); // Always clear the list since we are resetting
@@ -519,7 +590,7 @@ public:
   /**
   * Creates a single MediaPlaybackItem, which can be used directly or inside a list.
   */
-  Playback::MediaPlaybackItem AudioPlayer::createMediaPlaybackItem(const flutter::EncodableMap& source) const& {
+  Playback::MediaPlaybackItem createMediaPlaybackItem(const flutter::EncodableMap& source) const& {
     const std::string* type = std::get_if<std::string>(ValueOrNull(source, "type"));
 
     if (type->compare("clipping") == 0) {
@@ -557,7 +628,7 @@ public:
   /**
   * Creates a single MediaSource.
   */
-  MediaSource AudioPlayer::createMediaSource(const flutter::EncodableMap& source) const {
+  MediaSource createMediaSource(const flutter::EncodableMap& source) const {
       const std::string* type = std::get_if<std::string>(ValueOrNull(source, "type"));
       if (type->compare("progressive") == 0 || type->compare("dash") == 0 || type->compare("hls") == 0) {
           const auto* uri = std::get_if<std::string>(ValueOrNull(source, "uri"));
@@ -571,7 +642,7 @@ public:
   }
 
 
-  void AudioPlayer::broadcastState() {
+  void broadcastState() {
     try {
       broadcastPlaybackEvent();
     } catch (winrt::hresult_error const& ex) {
@@ -585,7 +656,7 @@ public:
     }
   }
 
-  void AudioPlayer::broadcastPlaybackEvent() {
+  void broadcastPlaybackEvent() {
     if(disposed_) return;
     auto session = mediaPlayer.PlaybackSession();
 
@@ -603,8 +674,13 @@ public:
     }
     catch (...)
     {
-      // If an error occurs, log it and use 1 as the buffering progress
-      std::cerr << "[just_audio_windows]: Broadcast playback event error: Error accessing BufferingProgress. Using default value of 1." << std::endl;
+      // If an error occurs, log it and use 1 as the buffering progress. Once
+      // per player: a source that does not support the property does not start
+      // supporting it, so this otherwise repeated on every playback event.
+      if (!buffering_progress_warned_) {
+        buffering_progress_warned_ = true;
+        std::cerr << "[just_audio_windows]: Broadcast playback event error: Error accessing BufferingProgress. Using default value of 1." << std::endl;
+      }
       bufferingProgress = 1;
     }
 
@@ -636,23 +712,26 @@ public:
     });
   }
 
-  int AudioPlayer::processingState(Playback::MediaPlaybackState state) {
+  int processingState(Playback::MediaPlaybackState state) {
     if(disposed_) return 0;
     auto session = mediaPlayer.PlaybackSession();
 
     if (state == Playback::MediaPlaybackState::None) {
-      return 0; //idle
+      // See source_set_: once a source has been set, None is a gap between
+      // sources rather than an idle player.
+      return source_set_ ? 1 /*loading*/ : 0 /*idle*/;
     } else if (state == Playback::MediaPlaybackState::Opening) {
       return 1; //loading
     } else if (state == Playback::MediaPlaybackState::Buffering) {
       return 2;//buffering
-    } else if (session.Position().count() == session.NaturalDuration().count()) {
+    } else if (session.NaturalDuration().count() > 0 &&
+               session.Position().count() == session.NaturalDuration().count()) {
       return 4; //completed
     }
     return 3; //ready
   }
 
-  void AudioPlayer::broadcastDataEvent() {
+  void broadcastDataEvent() {
     if(disposed_) return;
     auto session = mediaPlayer.PlaybackSession();
     auto eventData = flutter::EncodableMap();
@@ -672,7 +751,7 @@ public:
     });
   }
 
-  int AudioPlayer::getLoopMode() {
+  int getLoopMode() {
     if (mediaPlayer.IsLoopingEnabled()) {
       // one
       return 1;
@@ -685,12 +764,12 @@ public:
     }
   }
 
-  int AudioPlayer::getShuffleMode() {
+  int getShuffleMode() {
     // TODO(bdlukaa): playlists
     return 0;
   }
 
-  flutter::EncodableMap AudioPlayer::collectIcyMetadata() {
+  flutter::EncodableMap collectIcyMetadata() {
     auto icyData = flutter::EncodableMap();
 
     // TODO: Icy Metadata
@@ -705,7 +784,7 @@ public:
     return num;
   }
 
-  void AudioPlayer::seekToItem(uint32_t index) {
+  void seekToItem(uint32_t index) {
     if (index >= mediaPlaybackList.Items().Size()) {
       return;
     }
@@ -719,14 +798,14 @@ public:
     broadcastState();
   }
 
-  void AudioPlayer::seekToPosition(int64_t microseconds) {
+  void seekToPosition(int64_t microseconds) {
     if(disposed_) return;
     mediaPlayer.Position(TimeSpan(std::chrono::microseconds(microseconds)));
 
     broadcastState();
   }
 
-  void AudioPlayer::setShuffleOrder(const flutter::EncodableMap& source) {
+  void setShuffleOrder(const flutter::EncodableMap& source) {
     const std::string* type = std::get_if<std::string>(ValueOrNull(source, "type"));
     // const std::string* id = std::get_if<std::string>(ValueOrNull(source, "id"));
 

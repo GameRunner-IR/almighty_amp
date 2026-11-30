@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:almighty_amp/midi/controllers/MidiController.dart';
 
@@ -31,23 +32,16 @@ class UsbMidiController extends MidiController {
 
   @override
   Future<bool> connect() async {
-    MidiCommand().connectToDevice(device);
-    //wait for up to 2 seconds
-    for (int i = 0; i < 4; i++) {
-      var devs = await MidiCommand().devices;
-      if (devs != null) {
-        for (var d in devs) {
-          if (d.name == name && d.id == id && d.connected) device = d;
-        }
-      }
-      await Future.delayed(const Duration(milliseconds: 500));
-      if (device.connected) {
-        onStatus?.call(this, ControllerStatus.Connected);
-        return true;
-      }
+    try {
+      // 1.x completes only once the MIDI path is usable (or throws).
+      await MidiCommand().connectToDevice(device);
+    } catch (e) {
+      debugPrint('USB MIDI connect failed for $id: $e');
+      return false;
     }
 
-    return device.connected;
+    onStatus?.call(this, ControllerStatus.Connected);
+    return true;
   }
 
   void checkForDisconnection() async {

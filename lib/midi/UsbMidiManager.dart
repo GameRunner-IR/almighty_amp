@@ -52,29 +52,35 @@ class UsbMidiManager {
   //   MidiCommand().connectToDevice(device);
   // }
 
-  _onMidiSetupChanged(String data) {
-    //deviceFound - when plugged in - might be used for scanning
-    //deviceLost - for disconnect
-    //deviceOpened - for connect
-    //onDeviceStatusChanged - for connect probably
+  _onMidiSetupChanged(MidiSetupChange change) {
+    // Mapped from the old string events:
+    // deviceFound -> onMidiDeviceFound, deviceLost -> checkForDisconnection,
+    // deviceOpened / onDeviceStatusChanged had no action.
     var ctls = MidiControllerManager().controllers;
 
-    if (data == "deviceLost") {
-      for (var ctl in ctls) {
-        if (ctl is UsbMidiController) ctl.checkForDisconnection();
-      }
-    } else if (data == "deviceFound") {
-      onMidiDeviceFound();
-    } else if (data == "deviceOpened") {}
-    debugPrint("OnMidiSetupChanged: $data");
+    switch (change) {
+      case MidiSetupChange.deviceAppeared:
+        onMidiDeviceFound();
+        break;
+      case MidiSetupChange.deviceDisappeared:
+      case MidiSetupChange.deviceDisconnected:
+        for (var ctl in ctls) {
+          if (ctl is UsbMidiController) ctl.checkForDisconnection();
+        }
+        break;
+      case MidiSetupChange.deviceConnected:
+      case MidiSetupChange.deviceStateChanged:
+        break;
+    }
+    debugPrint("OnMidiSetupChanged: ${change.name}");
   }
 
-  _onDataReceive(MidiPacket event) {
+  _onDataReceive(MidiDataReceivedEvent event) {
     //find which device this belongs to
     var ctls = MidiControllerManager().controllers;
     for (var ctl in ctls) {
       if (ctl.id == event.device.id) {
-        (ctl as UsbMidiController).onDataReceivedLoopback(event.data);
+        (ctl as UsbMidiController).onDataReceivedLoopback(event.message.data);
       }
     }
   }

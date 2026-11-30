@@ -103,7 +103,7 @@ abstract class DeviceCommunication {
     return msg;
   }
 
-  List<int> createSysExMessage(int deviceMessageId, var data,
+  List<int> createSysExMessage(int deviceMessageId, dynamic data,
       {int sysExMsgId = CherubSysExMessageID.cSysExDeviceSpecMsgID}) {
     List<int> msg = [];
 

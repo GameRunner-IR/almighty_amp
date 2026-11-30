@@ -34,7 +34,7 @@ configurations.configureEach {
 
 android {
     namespace = "ir.gamerunner.almightyamp"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -1,2 +1,2 @@
 -keep class androidx.lifecycle.** { *; }
--keep class com.boskokg.flutter_blue_plus.** { *; }
+-keep class com.jmx.flutter_blue_plus.** { *; }

@@ -14,20 +14,24 @@ class YoutubeSource extends OnlineSource {
   Future<List<OnlineTrack>> getSearchResults(String query) async {
     var yt = YoutubeExplode();
 
-    var results = await yt.search.search(query);
-    var songs = <OnlineTrack>[];
+    try {
+      var results = await yt.search.search(query);
+      var songs = <OnlineTrack>[];
 
-    for (var result in results) {
-      songs.add(OnlineTrack(
-          artist: result.author,
-          title: result.title,
-          hasUrl: false,
-          id: result.id.value,
-          detailsUrl: result.url,
-          thumbnailUrl: result.thumbnails.standardResUrl));
+      for (var result in results) {
+        songs.add(OnlineTrack(
+            artist: result.author,
+            title: result.title,
+            hasUrl: false,
+            id: result.id.value,
+            detailsUrl: result.url,
+            thumbnailUrl: result.thumbnails.standardResUrl));
+      }
+
+      return songs;
+    } finally {
+      yt.close();
     }
-
-    return songs;
   }
 
   @override
@@ -50,10 +54,16 @@ class YoutubeSource extends OnlineSource {
 
   static Future<String> getYoutubeUrlFromId(String id) async {
     var yt = YoutubeExplode();
-    var manifest = await yt.videos.streamsClient.getManifest(id);
-    var stream = getHighestBitrateMP4(manifest);
-    SourceResolver.addToCache(id, stream.url.toString());
-    return stream.url.toString();
+
+    try {
+      var manifest = await yt.videos.streamsClient.getManifest(id);
+      var stream = getHighestBitrateMP4(manifest);
+      var url = stream.url.toString();
+      SourceResolver.addToCache(id, url);
+      return url;
+    } finally {
+      yt.close();
+    }
   }
 
   static  AudioOnlyStreamInfo getHighestBitrateMP4(StreamManifest manifest) {

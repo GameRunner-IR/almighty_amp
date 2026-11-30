@@ -14,7 +14,7 @@ rootProject.allprojects {
 
 android {
     namespace 'com.aeologic.adhoc.qr_utils'
-    compileSdk 36
+    compileSdk 37
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

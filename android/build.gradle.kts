@@ -32,14 +32,14 @@ subprojects {
                 }
             }
         }
-        // A few unmaintained hosted plugins still declare compileSdk 31/33 in
-        // their own build files while resolving AndroidX dependencies that
-        // require API 34+. Normalize only the compileSdk used for metadata so
+        // A few unmaintained hosted plugins still declare older compileSdk
+        // values in their own build files while resolving AndroidX
+        // dependencies. Normalize only the compileSdk used for metadata so
         // AGP's AAR checks match the app's compileSdk; minSdk is untouched.
         extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {
             finalizeDsl { libraryExtension: LibraryExtension ->
-                if (libraryExtension.compileSdk == null || libraryExtension.compileSdk!! < 36) {
-                    libraryExtension.compileSdk = 36
+                if (libraryExtension.compileSdk == null || libraryExtension.compileSdk!! < 37) {
+                    libraryExtension.compileSdk = 37
                 }
             }
         }

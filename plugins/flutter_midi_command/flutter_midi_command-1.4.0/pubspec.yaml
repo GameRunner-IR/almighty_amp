@@ -1,0 +1,50 @@
+name: flutter_midi_command
+description: A Flutter plugin for sending and receiving MIDI messages between Flutter and physical and virtual MIDI devices.
+
+version: 1.4.0
+publish_to: none
+homepage: https://github.com/InvisibleWrench/FlutterMidiCommand
+repository: https://github.com/InvisibleWrench/FlutterMidiCommand
+issue_tracker: https://github.com/InvisibleWrench/FlutterMidiCommand/issues
+documentation: https://github.com/InvisibleWrench/FlutterMidiCommand#readme
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  async: ^2.12.0
+  flutter_midi_command_platform_interface:
+    path: ../flutter_midi_command_platform_interface-1.4.0
+  flutter_midi_command_linux:
+    path: ../flutter_midi_command_linux-1.4.0
+  flutter_midi_command_windows:
+    path: ../flutter_midi_command_windows-1.4.0
+  flutter_midi_command_web:
+    path: ../flutter_midi_command_web-1.4.0
+  flutter_midi_command_android:
+    path: ../flutter_midi_command_android-1.4.0
+  flutter_midi_command_darwin:
+    path: ../flutter_midi_command_darwin-1.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        default_package: flutter_midi_command_android
+      ios:
+        default_package: flutter_midi_command_darwin
+      macos:
+        default_package: flutter_midi_command_darwin
+      linux:
+        default_package: flutter_midi_command_linux
+      windows:
+        default_package: flutter_midi_command_windows
+      web:
+        default_package: flutter_midi_command_web

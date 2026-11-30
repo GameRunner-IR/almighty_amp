@@ -101,12 +101,13 @@ class QRExportDialog {
                         await screenshotController.captureAndSave(tracksPath,
                             fileName: "preset.png");
 
-                        Share.shareXFiles([XFile('$tracksPath/preset.png')],
+                        SharePlus.instance.share(ShareParams(
+                            files: [XFile('$tracksPath/preset.png')],
                             text: 'QR Code',
                             sharePositionOrigin: Rect.fromCenter(
                                 center: const Offset(100, 100),
                                 width: 100,
-                                height: 100));
+                                height: 100)));
                       },
                       icon: Icon(Icons.adaptive.share),
                       label: const Text("Share"))

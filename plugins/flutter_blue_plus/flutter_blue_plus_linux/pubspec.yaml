@@ -1,0 +1,29 @@
+name: flutter_blue_plus_linux
+description: Linux implementation of the flutter_blue_plus plugin.
+version: 9.0.6
+homepage: https://github.com/chipweinberger/flutter_blue_plus
+
+environment:
+  sdk: ^3.0.0
+  flutter: '>=3.7.0'
+
+dependencies:
+  # Allow bluez 0.9 so this federated package can share dbus ^0.8.0 with
+  # wakelock_plus. The 0.7/0.8 line is capped at dbus <0.8 and cannot resolve
+  # alongside the app's existing wakelock_plus dependency.
+  bluez: '>=0.7.8 <0.10.0'
+  flutter:
+    sdk: flutter
+  flutter_blue_plus_platform_interface: ^9.0.4
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    implements: flutter_blue_plus
+    platforms:
+      linux:
+        dartPluginClass: FlutterBluePlusLinux

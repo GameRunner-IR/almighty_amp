@@ -1,8 +1,18 @@
-## 0.2.3+1
+## 0.2.4+1
 
-* [fix]: Send stream-channel events from the platform thread, not WinRT callback
-  threads. This is the platform-thread fix from upstream 0.2.4 (PR #63),
-  backported onto 0.2.3 because the configured pub mirror has no 0.2.4.
+* Local path build of upstream `0.2.4`. Retains the PR #63 platform-thread
+  dispatch integration and its coexistence with the PR #70 shutdown handling.
+
+## 0.2.4
+
+* [fix]: Closing the app after playing audio no longer crashes in `FlutterDesktopMessengerSetCallback` ([#70](https://github.com/bdlukaa/just_audio_windows/pull/70))
+* [fix]: Build as C++20, so the plugin compiles under Visual Studio 2026 ([#67](https://github.com/bdlukaa/just_audio_windows/pull/67))
+* [fix]: Do not report `completed` before the duration is known ([#66](https://github.com/bdlukaa/just_audio_windows/pull/66))
+* [fix]: Do not report a source swap as `idle`, which aborted the load in progress ([#65](https://github.com/bdlukaa/just_audio_windows/pull/65))
+* [chore]: Only trace every method call in debug builds, and warn once about BufferingProgress ([#64](https://github.com/bdlukaa/just_audio_windows/pull/64))
+* [fix]: Send channel messages on the platform thread, not on WinRT callback threads ([#63](https://github.com/bdlukaa/just_audio_windows/pull/63))
+* [fix]: `load` returns a Dart error instead of terminating the process on an unsupported source ([#62](https://github.com/bdlukaa/just_audio_windows/pull/62))
+* [fix]: Do not implicitly claim the System Media Transport Controls ([#61](https://github.com/bdlukaa/just_audio_windows/pull/61))
 
 ## 0.2.3
 

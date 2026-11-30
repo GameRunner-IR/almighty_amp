@@ -1,0 +1,36 @@
+name: flutter_midi_command_linux
+description: The Linux implementation of flutter_midi_command, using ALSA sequencer to send and receive MIDI messages.
+version: 1.4.0
+publish_to: none
+homepage: https://github.com/InvisibleWrench/FlutterMidiCommand
+repository: https://github.com/InvisibleWrench/FlutterMidiCommand/tree/main/packages/flutter_midi_command_linux
+issue_tracker: https://github.com/InvisibleWrench/FlutterMidiCommand/issues
+documentation: https://github.com/InvisibleWrench/FlutterMidiCommand/tree/main/packages/flutter_midi_command_linux
+topics:
+  - midi
+  - flutter-plugin
+  - linux
+  - alsa
+  - serial
+
+environment:
+  sdk: ">=3.7.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_midi_command_platform_interface:
+    path: ../flutter_midi_command_platform_interface-1.4.0
+  ffi: ^2.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    implements: flutter_midi_command
+    platforms:
+      linux:
+        dartPluginClass: FlutterMidiCommandLinux

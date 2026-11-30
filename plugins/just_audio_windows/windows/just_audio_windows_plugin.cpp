@@ -77,6 +77,11 @@ JustAudioWindowsPlugin::~JustAudioWindowsPlugin() {
   // players_ has static storage, so without this the players are destroyed at
   // process exit — after the plugin and after the dispatcher they post to. Tear
   // them down here instead, while the dispatcher is still alive, then release it.
+  // The plugin is destroyed as the engine shuts down, when the messenger can no
+  // longer take calls, so the players must not unregister their channels.
+  for (auto& player : players_) {
+    player->DisposeForEngineShutdown();
+  }
   players_.clear();
   dispatcher_.reset();
 }
@@ -92,8 +97,7 @@ void JustAudioWindowsPlugin::HandleMethodCall(
       if (!id) {
         return result->Error("argument_error", "id argument missing");
       }
-      auto player =
-          std::make_unique<AudioPlayer>(*id, messenger, dispatcher_);
+      auto player = std::make_unique<AudioPlayer>(*id, messenger, dispatcher_);
       players_.push_back(std::move(player));
       result->Success();
     } else if (method_call.method_name().compare("disposePlayer") == 0) {

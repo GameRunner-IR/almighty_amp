@@ -18,27 +18,26 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.17+67
 
 environment:
-  sdk: ">=3.0.0 <=4.0.0"
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  permission_handler: ^12.0.3
+  permission_handler: ^13.0.2
   path_provider: ^2.1.6
   html: ^0.15.0
-  just_audio: ^0.9.46
-  # Local copy of just_audio_windows 0.2.3 with the upstream platform-thread
-  # event-sink fix. The configured pub mirror still only serves 0.2.3.
+  just_audio: ^0.10.6
+  # Local path copy of upstream just_audio_windows 0.2.4, including the
+  # PR #63 platform-thread dispatch integration.
   just_audio_windows:
     path: ./plugins/just_audio_windows
   file_selector: ^1.0.0
 
   tinycolor2: ^3.0.1
 
-  # Exact pin: later releases raise Android minSdk above the project's 19.
-  wakelock_plus: 1.3.3
-  package_info_plus: ^8.3.1
-  device_info_plus: ^12.4.0
+  wakelock_plus: ^1.8.2
+  package_info_plus: ^10.2.2
+  device_info_plus: ^13.3.0
   url_launcher: ^6.3.3
 
   drag_and_drop_lists:
@@ -51,7 +50,7 @@ dependencies:
 
   audio_waveform:
     path: ./plugins/audio_waveform
-  youtube_explode_dart: ^2.0.2
+  youtube_explode_dart: ^3.1.0
   
   #modified audio_picker to allow multiple file selection
   #note the ios version does not have the multi file fix
@@ -64,11 +63,11 @@ dependencies:
   on_audio_query: ^2.9.0
 
   page_view_indicators: ^2.0.0
-  uuid: ^3.0.1
+  uuid: ^4.6.0
   marquee_text: ^2.5.0+1
 
   flutter_blue_plus:
-    path: ./plugins/flutter_blue_plus
+    path: ./plugins/flutter_blue_plus/flutter_blue_plus
 
   flutter_web_bluetooth: ^0.2.0
   
@@ -78,20 +77,15 @@ dependencies:
  # flutter_reactive_ble: ^5.0.3
 
   flutter_midi_command:
-    path: ./plugins/flutter_midi_command/flutter_midi_command-0.3.7
+    path: ./plugins/flutter_midi_command/flutter_midi_command-1.4.0
   
   undo: ^1.4.0
-  flutter_typeahead: ^4.0.0
+  flutter_typeahead: ^7.0.1
   
   screenshot: ^3.0.0
-  share_plus: ^12.0.2
+  share_plus: ^13.3.1
   convert: ^3.0.1
-  pocketbase: ^0.16.0
-  bluetooth_low_energy_platform_interface: ^6.0.0
-  # Local copy of bluetooth_low_energy_windows 6.0.0 with deterministic GATT
-  # teardown. The hosted mirror only serves the unpatched 6.0.0 package.
-  bluetooth_low_energy_windows:
-    path: ./plugins/bluetooth_low_energy_windows
+  pocketbase: ^0.26.0
   qr: ^3.0.1
   zxing2: ^0.2.4
 
@@ -101,6 +95,25 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   # cupertino_icons: ^0.1.3
+
+# The federated FlutterBluePlus packages are vendored locally so the Windows
+# implementation can carry the deterministic GATT teardown patch. Override the
+# hosted platform implementations with those local copies; the nested
+# pubspec_overrides.yaml files only apply when each package is resolved as a
+# root package, not when it is consumed by this app.
+dependency_overrides:
+  flutter_blue_plus_platform_interface:
+    path: ./plugins/flutter_blue_plus/flutter_blue_plus_platform_interface
+  flutter_blue_plus_android:
+    path: ./plugins/flutter_blue_plus/flutter_blue_plus_android
+  flutter_blue_plus_darwin:
+    path: ./plugins/flutter_blue_plus/flutter_blue_plus_darwin
+  flutter_blue_plus_linux:
+    path: ./plugins/flutter_blue_plus/flutter_blue_plus_linux
+  flutter_blue_plus_web:
+    path: ./plugins/flutter_blue_plus/flutter_blue_plus_web
+  flutter_blue_plus_winrt:
+    path: ./plugins/flutter_blue_plus/flutter_blue_plus_winrt
 
 dev_dependencies:
   flutter_launcher_icons: ^0.11.0
@@ -112,17 +125,7 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^2.0.0
-
-# Pinned to the newest releases that still support Android minSdk 19.
-# Unpinned platform plugins resolve to versions requiring minSdk 21/24.
-dependency_overrides:
-  path_provider_android: 2.2.16
-  url_launcher_android: 6.3.15
-  # flutter_typeahead 4.8.0 allows only the 5.x keyboardVisibility line, which
-  # compiles against android-31. 7.0.1 keeps the same Dart API and uses
-  # Flutter's compileSdk/minSdk values. minSdk 24 is explicitly approved.
-  flutter_keyboard_visibility: 7.0.1
+  flutter_lints: ^6.0.0
 
 flutter_icons:
   android: "launcher_icon"

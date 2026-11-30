@@ -132,16 +132,21 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen> {
           selectedColor: Colors.white,
           child: Column(
             children: [
-              TypeAheadField(
-                textFieldConfiguration: TextFieldConfiguration(
+              TypeAheadField<String>(
+                controller: editingController,
+                builder: (context, controller, focusNode) {
+                  return TextField(
+                    controller: controller,
+                    focusNode: focusNode,
                     autofocus: true,
-                    controller: editingController,
                     onSubmitted: (value) => onSubmit(),
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
                       hintText: "Search",
                       prefixIcon: Icon(Icons.search),
-                    )),
+                    ),
+                  );
+                },
                 suggestionsCallback: (pattern) async {
                   return await widget.source.getSuggestions(pattern);
                 },
@@ -150,10 +155,8 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen> {
                     title: Text(suggestion.toString()),
                   );
                 },
-                transitionBuilder: (context, suggestionsBox, controller) {
-                  return suggestionsBox;
-                },
-                onSuggestionSelected: (suggestion) async {
+                transitionBuilder: (context, animation, child) => child,
+                onSelected: (suggestion) async {
                   editingController.text = suggestion.toString();
                   onSubmit();
                 },

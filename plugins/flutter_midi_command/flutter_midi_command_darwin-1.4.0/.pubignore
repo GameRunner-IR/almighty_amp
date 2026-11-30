@@ -1,0 +1,33 @@
+# Re-include package contents when publishing from this federated package.
+!**
+
+# Workspace-only dependency linking.
+pubspec_overrides.yaml
+
+# Local IDE/workspace artifacts.
+*.iml
+.idea/
+
+# Build and tool caches.
+.dart_tool/
+**/.dart_tool/
+.pub/
+**/.pub/
+.packages
+build/
+**/build/
+pubspec.lock
+
+# Darwin build products. `tool/darwin_native_checks.sh` writes these; the path
+# moved with the federation, and the stale `ios/.build/` rule left the published
+# archive at ~270 MB instead of ~18 KB. A parent .gitignore does not apply to a
+# package in a subdirectory, so they have to be listed here.
+darwin/flutter_midi_command_darwin/.build/
+darwin/flutter_midi_command_darwin/.build-ios/
+
+# OS-specific metadata.
+.DS_Store
+
+# Xcode per-user state. Never belongs in the published archive, and its
+# orderHint churn otherwise dirties the tree and fails the publish check.
+**/xcuserdata/

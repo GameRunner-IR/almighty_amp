@@ -3,8 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  bluetooth_low_energy_windows
   file_selector_windows
+  flutter_blue_plus_winrt
+  flutter_midi_command_windows
   just_audio_windows
   permission_handler_windows
   url_launcher_windows
@@ -12,6 +13,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
+  jni
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

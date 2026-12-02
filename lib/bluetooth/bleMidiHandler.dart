@@ -38,6 +38,9 @@ class BLEMidiHandler {
   bool get permissionGranted => PlatformUtils.isWeb || _granted;
   bool get permanentlyDenied => !PlatformUtils.isWeb && _permanentlyDenied;
 
+  @visibleForTesting
+  set permissionGrantedForTesting(bool value) => _granted = value;
+
   BleState get bleState => bleController.bleState;
   bool get isScanning => bleController.isScanning;
   bool get manualScan => _manualScan;

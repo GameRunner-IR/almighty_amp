@@ -1,132 +1,307 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../../NuxDeviceControl.dart';
-import '../NuxDevice.dart';
+import '../../bleMidiHandler.dart';
+import '../NuxConstants.dart';
 import 'looper.dart';
 
-/// Mighty MKII Looper controls.
+/// MKII Looper adapter implementing the legacy [Looper] interface used by the
+/// Drums editor LooperControl and Remote Control hotkeys.
 ///
-/// The MKII uses a small set of CC commands instead of the Mighty Space
-/// Looper SysEx protocol. Only these writes are known; messages reported by
-/// the amplifier have no established Looper-state meaning, so this controller
-/// keeps its own NR/AR and level values and does not interpret feedback.
-class Mk2LooperController {
-  /// `B0 51`: record-mode and record/clear commands.
+/// It translates the Mighty Space-style Looper API to the actual MKII BLE-MIDI
+/// protocol and maps MKII notifications into [LooperData] states expected by the
+/// existing LooperControl UI.
+class Mk2Looper implements Looper {
   static const int modeCC = 0x51;
-
-  /// `B0 6B`: stop/undo commands.
-  static const int transportCC = 0x6b;
-
-  /// `B0 50`: Looper level, encoded directly as decimal 0-100.
+  static const int switchCC = 0x6b;
   static const int levelCC = 80;
 
-  static const int autoRecordValue = 0x01;
-  static const int normalRecordValue = 0x02;
-  static const int recordValue = 0x04;
-  static const int clearValue = 0x08;
-  static const int stopValue = 0x01;
-  static const int undoValue = 0x00;
+  static const int recordPlayDubValue = 0x01;
+  static const int stopValue = 0x02;
+  static const int clearValue = 0x04;
+  static const int undoRedoValue = 0x08;
 
-  /// Matches the existing ThickSlider convention of skipping intermediate
-  /// drag updates. The final drag position is always emitted by `onDragEnd`.
-  static const int levelSkipEmitting = 3;
+  static const int nrValue = 0x00;
+  static const int arValue = 0x01;
+
+  static const int notifyRecordingStarted = 0x01;
+  static const int notifyRecordingFinished = 0x02;
+
+  static const List<int> finishRecordSysEx = <int>[
+    0x80, 0x80, 0xf0, 0x43, 0x58, 0x70, 0x19, 0x02, 0x80, 0xf7,
+  ];
 
   final NuxDeviceControl deviceControl;
-
-  final StreamController<LooperData> _stateController =
+  final LooperData _data = LooperData();
+  final StreamController<LooperData> _controller =
       StreamController<LooperData>.broadcast();
 
-  int _recordMode = 0;
-  int _level = 50;
-  int? _lastSentLevel;
+  StreamSubscription<List<int>>? _rawSub;
+  bool _listening = false;
 
-  Mk2LooperController(this.deviceControl);
+  // Pending automation for the current request only.
+  _Mk2Pending _pending = _Mk2Pending.none;
 
-  Stream<LooperData> get stateStream => _stateController.stream;
 
-  int get recordMode => _recordMode;
+  Mk2Looper(this.deviceControl);
 
-  /// Integer Looper level in the range 0-100.
-  int get level => _level;
+  // LooperData states are chosen to be compatible with LooperControl:
+  // 0 idle/empty, 1 recording(blinking), 2 playing(blinking), 3 dub(blinking),
+  // 4 playing steady/stopped, 9 not used.
+  bool get _isRecording => _data.loopState == 1;
+  bool get _isPlayingBlinking => _data.loopState == 2;
+  bool get _isDubBlinking => _data.loopState == 3;
+  bool get _isPlayingSteady => _data.loopState == 4;
+  bool get _isIdle => _data.loopState == 0;
 
-  bool get isConnected => deviceControl.isConnected;
+  bool get _waitingForArRec => _isRecording && _pending == _Mk2Pending.arStartRec;
 
-  void selectNormal() => _setRecordMode(0, normalRecordValue);
+  @override
+  int get loopState => _data.loopState;
+  @override
+  int get loopUndoState => _data.loopUndoState;
+  @override
+  int get loopRecordMode => _data.loopRecordMode;
+  @override
+  double get loopLevel => _data.loopLevel;
 
-  void selectAuto() => _setRecordMode(1, autoRecordValue);
+  @override
+  Stream<LooperData> getLooperDataStream() => _controller.stream;
 
-  void setRecordMode(bool auto) => auto ? selectAuto() : selectNormal();
+  @visibleForTesting
+  LooperData get snapshot => LooperData()
+    ..loopState = _data.loopState
+    ..loopUndoState = _data.loopUndoState
+    ..loopRecordMode = _data.loopRecordMode
+    ..loopHasAudio = _data.loopHasAudio
+    ..loopLevel = _data.loopLevel;
 
-  void record() => _send(modeCC, recordValue);
+  void _ensureListening() {
+    if (_listening) return;
+    _listening = true;
+    _rawSub = BLEMidiHandler.instance().registerDataListener(_onRawData);
+  }
 
-  void clear() => _send(modeCC, clearValue);
+  void dispose() {
+    _cancelPending();
+    _rawSub?.cancel();
+    _rawSub = null;
+    _listening = false;
+    _controller.close();
+  }
 
-  void stop() => _send(transportCC, stopValue);
+  void resetLocalState() {
+    _cancelPending();
+    _data.loopState = 0;
+    _data.loopUndoState = 0;
+    _data.loopRecordMode = 0;
+    _data.loopHasAudio = false;
+    _data.loopLevel = 50;
+    _notify();
+  }
 
-  void undo() => _send(transportCC, undoValue);
+  void _notify() {
+    if (!_controller.isClosed) _controller.add(snapshot);
+  }
 
-  /// Updates the local level and sends CC #80 when the integer value changed.
-  ///
-  /// Repeating the same value must not put another command on the BLE queue.
-  void setLevel(int value) {
-    final newLevel = value.clamp(0, 100);
-    if (newLevel == _lastSentLevel && isConnected) {
-      _level = newLevel;
+  void _cancelPending() {
+    _pending = _Mk2Pending.none;
+  }
+
+  bool _isConnected() => deviceControl.isConnected;
+
+  void _sendCC(int cc, int value) {
+    if (!_isConnected()) return;
+    deviceControl.sendBLEData(deviceControl.createCCMessage(cc, value));
+  }
+
+  void _sendSysEx(List<int> data) {
+    if (!_isConnected()) return;
+    deviceControl.sendBLEData(List<int>.from(data));
+  }
+
+  @override
+  void looperRecordPlay() {
+    _ensureListening();
+    if (!_isConnected()) return;
+
+    if (_waitingForArRec) return;
+
+    if (_isIdle) {
+      // Initial REC
+      _cancelPending();
+      _sendCC(modeCC, recordPlayDubValue);
+      _data.loopHasAudio = false;
+      _data.loopUndoState = 0;
+      if (_data.loopRecordMode == 1) {
+        _pending = _Mk2Pending.arStartRec;
+        _data.loopState = 1; // WAIT_REC shown as blinking REC
+      } else {
+        _data.loopState = 1;
+      }
+      _notify();
       return;
     }
 
-    _level = newLevel;
-    _notifyListeners();
-    if (!isConnected) return;
+    if (_isRecording) {
+      // Finish recording request: same command, wait for 01 then send SysEx.
+      _cancelPending();
+      _pending = _Mk2Pending.finishRec;
+      _sendCC(modeCC, recordPlayDubValue);
+      return;
+    }
 
-    _lastSentLevel = newLevel;
-    _send(levelCC, newLevel);
+    if (_isPlayingSteady) {
+      _cancelPending();
+      _sendCC(modeCC, recordPlayDubValue);
+      _data.loopState = 2;
+      _notify();
+      return;
+    }
+
+    if (_isPlayingBlinking) {
+      _cancelPending();
+      _sendCC(modeCC, recordPlayDubValue);
+      _data.loopState = 3;
+      _data.loopUndoState = 0;
+      _notify();
+      return;
+    }
+
+    if (_isDubBlinking) {
+      _cancelPending();
+      _sendCC(modeCC, recordPlayDubValue);
+      _data.loopState = 2;
+      _data.loopUndoState = 1;
+      _notify();
+      return;
+    }
   }
 
-  LooperData get snapshot => LooperData()
-    ..loopRecordMode = _recordMode
-    ..loopLevel = _level.toDouble();
-
-  void notifyListeners() => _notifyListeners();
-
-  /// Returns the controller to its local defaults without sending MIDI.
-  ///
-  /// Used when the dedicated page is rebound to a different MKII model so
-  /// stale local values are not shown as the new model's state.
-  void resetLocalState() {
-    _recordMode = 0;
-    _level = 50;
-    _lastSentLevel = null;
-    _notifyListeners();
+  @override
+  void looperStop() {
+    _ensureListening();
+    if (!_isConnected()) return;
+    _cancelPending();
+    _sendCC(modeCC, stopValue);
+    if (!_isIdle && !_waitingForArRec) {
+      _data.loopState = 4;
+      if (_isDubBlinking) _data.loopUndoState = 1;
+      _notify();
+    }
   }
 
-  void _setRecordMode(int mode, int midiValue) {
-    _recordMode = mode;
-    _send(modeCC, midiValue);
-    _notifyListeners();
+  @override
+  void looperClear() {
+    _ensureListening();
+    if (!_isConnected()) return;
+    _cancelPending();
+    _sendCC(modeCC, clearValue);
+    _data.loopState = 0;
+    _data.loopUndoState = 0;
+    _data.loopHasAudio = false;
+    _notify();
   }
 
-  void _send(int controlNumber, int value) {
-    if (!isConnected) return;
-    deviceControl.sendBLEData(
-        deviceControl.createCCMessage(controlNumber, value));
+  @override
+  void looperUndoRedo() {
+    _ensureListening();
+    if (!_isConnected()) return;
+    _cancelPending();
+    _sendCC(modeCC, undoRedoValue);
+    if (_data.loopUndoState != 0) {
+      _data.loopUndoState = _data.loopUndoState == 2 ? 1 : 2;
+      _notify();
+    }
   }
 
-  void _notifyListeners() {
-    if (!_stateController.isClosed) _stateController.add(snapshot);
+  @override
+  void looperLevel(int vol) {
+    _ensureListening();
+    final newLevel = vol.clamp(0, 100);
+    final changed = newLevel != _data.loopLevel.round();
+    _data.loopLevel = newLevel.toDouble();
+    if (changed && _isConnected()) {
+      _sendCC(levelCC, newLevel);
+    }
+    _notify();
+  }
+
+  @override
+  void looperNrAr(bool auto) {
+    _ensureListening();
+    final mode = auto ? 1 : 0;
+    if (_data.loopRecordMode == mode) return;
+    _cancelPending();
+    _data.loopRecordMode = mode;
+    if (_isConnected()) {
+      _sendCC(switchCC, auto ? arValue : nrValue);
+    }
+    _notify();
+  }
+
+  @override
+  void requestLooperSettings() {
+    _ensureListening();
+    // MKII has no Space-style looper settings SysEx; emit current snapshot.
+    _notify();
+  }
+
+  static bool isValidLooperNotification(List<int> data, int value) {
+    return data.length == 5 &&
+        (data[0] & 0x80) != 0 &&
+        (data[1] & 0x80) != 0 &&
+        data[2] == (MidiMessageValues.controlChange | 0x00) &&
+        data[3] == modeCC &&
+        data[4] == value;
+  }
+
+  void _onRawData(List<int> data) {
+    if (isValidLooperNotification(data, notifyRecordingStarted)) {
+      _handleRecordingStarted();
+      return;
+    }
+    if (isValidLooperNotification(data, notifyRecordingFinished)) {
+      _handleRecordingFinished();
+      return;
+    }
+  }
+
+  void _handleRecordingStarted() {
+    final pending = _pending;
+    if (pending == _Mk2Pending.finishRec) {
+      if (_isRecording && !_waitingForArRec) {
+        _cancelPending();
+        _sendSysEx(finishRecordSysEx);
+      }
+      return;
+    }
+
+    if (pending == _Mk2Pending.arStartRec) {
+      if (_waitingForArRec) {
+        _cancelPending();
+        // Recording actually started; keep blinking REC until finished/stop.
+        _data.loopState = 1;
+        _notify();
+      }
+      return;
+    }
+
+    // NR recording confirmation - no state change required for legacy UI.
+    if (_data.loopRecordMode == 0 && _isRecording) {
+      _data.loopHasAudio = false;
+    }
+  }
+
+  void _handleRecordingFinished() {
+    if (!_isRecording || _waitingForArRec) return;
+    _cancelPending();
+    _data.loopState = 2; // blinking play
+    _data.loopHasAudio = true;
+    _notify();
   }
 }
 
-/// Shared Looper controller for the Mighty MKII family.
-///
-/// Mixed into NuxMighty20Mk2 so the 40 and 60 MKII subclasses inherit the
-/// same commands and capability without duplicating device classes.
-///
-/// This mixin deliberately does not implement [Looper]. That interface drives
-/// the legacy Drums editor and MIDI-controller hotkeys, which must remain
-/// unchanged for MKII devices. The dedicated Looper tab uses [mk2Looper]
-/// directly.
-mixin Mk2Looper on NuxDevice {
-  late final Mk2LooperController mk2Looper =
-      Mk2LooperController(deviceControl);
-}
+enum _Mk2Pending { none, arStartRec, finishRec }

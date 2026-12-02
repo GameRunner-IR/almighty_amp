@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:almighty_amp/UI/app_tabs.dart';
 import 'package:almighty_amp/UI/pages/drumsPage.dart';
-import 'package:almighty_amp/UI/pages/mk2LooperPage.dart';
+
 import 'package:almighty_amp/UI/utils.dart';
 import 'package:almighty_amp/UI/widgets/NuxAppBar.dart';
 
@@ -100,8 +100,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
           return const DrumsPage();
         case AppTab.jamTracks:
           return const JamTracks();
-        case AppTab.looper:
-          return const MightyMk2LooperPage();
+
         case AppTab.settings:
           return const Settings();
       }

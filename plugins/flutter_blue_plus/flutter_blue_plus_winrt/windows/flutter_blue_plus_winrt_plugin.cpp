@@ -19,10 +19,13 @@
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
+#include <map>
+#include <mutex>
 #include <vector>
 #include <exception>
 #include <cstdarg>
 #include <chrono>
+#include <cstdint>
 
 using namespace winrt;
 using namespace Windows::Foundation;
@@ -34,6 +37,147 @@ using namespace Windows::Devices::Enumeration;
 using namespace Windows::Devices::Radios;
 
 namespace flutter_blue_plus_winrt {
+
+namespace {
+
+std::chrono::steady_clock::time_point g_lifecycle_log_start =
+    std::chrono::steady_clock::now();
+std::mutex g_diagnostic_timing_mutex;
+std::map<std::string, std::chrono::steady_clock::time_point> g_connect_starts;
+std::map<std::string, std::chrono::steady_clock::time_point> g_cleanup_ends;
+
+long long LifecycleElapsedMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - g_lifecycle_log_start).count();
+}
+
+void LifecycleLog(const char* format, ...) {
+    try {
+        char buffer[2048];
+        va_list args;
+        va_start(args, format);
+        vsnprintf(buffer, sizeof(buffer), format, args);
+        va_end(args);
+        std::string msg = "[BLE-LIFECYCLE][+" + std::to_string(LifecycleElapsedMs()) + "ms] ";
+        msg += buffer;
+        msg += "\n";
+        OutputDebugStringA(msg.c_str());
+    } catch (...) {
+        // Diagnostics must never affect BLE behavior.
+    }
+}
+
+long long RecordConnectStartAndCleanupGap(const std::string& remote_id) {
+    try {
+        const auto now = std::chrono::steady_clock::now();
+        std::lock_guard<std::mutex> lock(g_diagnostic_timing_mutex);
+        g_connect_starts[remote_id] = now;
+        auto it = g_cleanup_ends.find(remote_id);
+        if (it == g_cleanup_ends.end()) return -1;
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            now - it->second).count();
+    } catch (...) {
+        return -1;
+    }
+}
+
+long long ConnectAttemptElapsedMs(const std::string& remote_id, bool active) {
+    if (!active) return -1;
+    try {
+        std::lock_guard<std::mutex> lock(g_diagnostic_timing_mutex);
+        auto it = g_connect_starts.find(remote_id);
+        if (it == g_connect_starts.end()) return -1;
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - it->second).count();
+    } catch (...) {
+        return -1;
+    }
+}
+
+void ClearConnectStart(const std::string& remote_id) {
+    try {
+        std::lock_guard<std::mutex> lock(g_diagnostic_timing_mutex);
+        g_connect_starts.erase(remote_id);
+    } catch (...) {
+        // Diagnostics must never affect BLE behavior.
+    }
+}
+
+void RecordCleanupEnd(const std::string& remote_id) {
+    try {
+        std::lock_guard<std::mutex> lock(g_diagnostic_timing_mutex);
+        g_cleanup_ends[remote_id] = std::chrono::steady_clock::now();
+    } catch (...) {
+        // Diagnostics must never affect BLE behavior.
+    }
+}
+
+BluetoothLEDevice TryBluetoothDeviceForLog(
+    const winrt::Windows::Foundation::IInspectable& object) {
+    try {
+        return object.try_as<BluetoothLEDevice>();
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+int ConnectionStatusForLog(const BluetoothLEDevice& device) {
+    if (!device) return -2;
+    try {
+        return static_cast<int>(device.ConnectionStatus());
+    } catch (...) {
+        return -3;
+    }
+}
+
+int GattStatusForLog(const GattDeviceServicesResult& result) {
+    try {
+        return static_cast<int>(result.Status());
+    } catch (...) {
+        return -1;
+    }
+}
+
+template <typename T>
+std::string GattProtocolErrorForLog(const T& result) {
+    try {
+        auto protocol_error = result.ProtocolError();
+        if (protocol_error) {
+            return std::to_string(static_cast<int>(protocol_error.Value()));
+        }
+    } catch (...) {
+        return "error";
+    }
+    return "none";
+}
+
+int ServiceCountForLog(const GattDeviceServicesResult& result) {
+    try {
+        return static_cast<int>(result.Services().Size());
+    } catch (...) {
+        return -1;
+    }
+}
+
+const char* GattStatusName(GattCommunicationStatus status) {
+    switch (status) {
+        case GattCommunicationStatus::Success: return "Success";
+        case GattCommunicationStatus::Unreachable: return "Unreachable";
+        case GattCommunicationStatus::AccessDenied: return "AccessDenied";
+        case GattCommunicationStatus::ProtocolError: return "ProtocolError";
+        default: return "Unknown";
+    }
+}
+
+const char* ConnectionStatusName(int status) {
+    switch (static_cast<BluetoothConnectionStatus>(status)) {
+        case BluetoothConnectionStatus::Connected: return "Connected";
+        case BluetoothConnectionStatus::Disconnected: return "Disconnected";
+        default: return "Unknown";
+    }
+}
+
+}  // namespace
 
 // Debug Logging Helper
 void Log(const char* format, ...) {
@@ -840,12 +984,58 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
     std::string remote_id,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
 
+    const auto connect_start = std::chrono::steady_clock::now();
+    const long long since_last_cleanup_ms =
+        RecordConnectStartAndCleanupGap(remote_id);
+    int in_connecting = 0;
+    int in_disconnecting = 0;
+    int in_connected = 0;
+    int in_currently_connecting = 0;
+    int conn_status = -2;
+    int gatt_status = -1;
+
+    auto logConnectExit = [&](const char* phase, bool success,
+                              const char* reason) {
+        const long long attempt_ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - connect_start).count();
+        LifecycleLog("ConnectAsync exit phase=%s result=%s reason=%s remote=%s attempt_ms=%lld conn_status=%d conn_status_name=%s gatt_status=%d in_connecting=%d in_disconnecting=%d in_connected=%d in_currently_connecting=%d",
+            phase, success ? "true" : "false", reason, remote_id.c_str(),
+            attempt_ms, conn_status, ConnectionStatusName(conn_status),
+            gatt_status, in_connecting, in_disconnecting, in_connected,
+            in_currently_connecting);
+    };
+
     auto endConnect = [this, &remote_id]() {
-        std::lock_guard<std::mutex> lock(lifecycle_mutex_);
-        connecting_devices_.erase(remote_id);
+        {
+            std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+            connecting_devices_.erase(remote_id);
+        }
+        ClearConnectStart(remote_id);
     };
     std::string error_msg;
     try {
+        {
+            std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+            in_connecting = static_cast<int>(connecting_devices_.count(remote_id) > 0);
+            in_disconnecting = static_cast<int>(disconnecting_devices_.count(remote_id) > 0);
+        }
+        {
+            std::lock_guard<std::mutex> lock(devices_mutex_);
+            in_connected = static_cast<int>(
+                std::find_if(connected_devices_.begin(), connected_devices_.end(),
+                    [&remote_id](const auto& pair) { return pair.first == remote_id; }) !=
+                connected_devices_.end());
+            in_currently_connecting = static_cast<int>(
+                std::find_if(currently_connecting_devices_.begin(), currently_connecting_devices_.end(),
+                    [&remote_id](const auto& pair) { return pair.first == remote_id; }) !=
+                currently_connecting_devices_.end());
+        }
+        LifecycleLog("ConnectAsync start remote=%s since_last_cleanup_ms=%lld conn_status=%d conn_status_name=%s in_connecting=%d in_disconnecting=%d in_connected=%d in_currently_connecting=%d",
+            remote_id.c_str(), since_last_cleanup_ms, conn_status,
+            ConnectionStatusName(conn_status), in_connecting, in_disconnecting,
+            in_connected, in_currently_connecting);
+
         uint64_t bluetoothAddress = utils::mac_to_uint64(remote_id);
         
         co_await ui_thread_;
@@ -854,10 +1044,13 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
             std::lock_guard<std::mutex> lock(lifecycle_mutex_);
             if (disconnecting_devices_.count(remote_id) > 0 ||
                 connecting_devices_.count(remote_id) > 0) {
+                 logConnectExit("duplicate_reject", false, "lifecycle_busy");
+                 ClearConnectStart(remote_id);
                  result->Success(flutter::EncodableValue(false));
                  co_return;
             }
             connecting_devices_.insert(remote_id);
+            in_connecting = 1;
         }
 
         {
@@ -865,6 +1058,10 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
             auto it_existing = std::find_if(connected_devices_.begin(), connected_devices_.end(),
                     [&remote_id](const auto& pair) { return pair.first == remote_id; });
             if (it_existing != connected_devices_.end()) {
+                 in_connected = 1;
+                 conn_status = ConnectionStatusForLog(
+                     TryBluetoothDeviceForLog(it_existing->second));
+                 logConnectExit("already_connected", true, "existing_device");
                  flutter::EncodableMap connection_state;
                  connection_state[flutter::EncodableValue("remote_id")] = flutter::EncodableValue(remote_id);
                  connection_state[flutter::EncodableValue("connection_state")] = flutter::EncodableValue(1);
@@ -878,6 +1075,9 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
         co_await winrt::resume_background();
         auto device = co_await BluetoothLEDevice::FromBluetoothAddressAsync(bluetoothAddress);
         if (device) {
+            conn_status = ConnectionStatusForLog(device);
+            LifecycleLog("ConnectAsync device remote=%s phase=after_from_address conn_status=%d",
+                remote_id.c_str(), conn_status);
             co_await ui_thread_;
             {
                 std::lock_guard<std::mutex> lock(devices_mutex_);
@@ -886,12 +1086,32 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
                 if (it == currently_connecting_devices_.end()) {
                      currently_connecting_devices_.emplace_back(remote_id, device);
                 }
+                in_currently_connecting = 1;
             }
             device.ConnectionStatusChanged({ this, &FlutterBluePlusWinrtPlugin::OnConnectionStatusChanged });
 
             co_await winrt::resume_background();
             // Force connection by discovery
+            const auto gatt_start = std::chrono::steady_clock::now();
+            conn_status = ConnectionStatusForLog(device);
+            LifecycleLog("GetGattServices call context=connect remote=%s cache=uncached conn_status_before=%d",
+                remote_id.c_str(), conn_status);
             auto gatt_result = co_await device.GetGattServicesAsync(BluetoothCacheMode::Uncached);
+            const long long gatt_elapsed_ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - gatt_start).count();
+            gatt_status = GattStatusForLog(gatt_result);
+            const int gatt_service_count = ServiceCountForLog(gatt_result);
+            const std::string gatt_protocol_error =
+                GattProtocolErrorForLog(gatt_result);
+            conn_status = ConnectionStatusForLog(device);
+            LifecycleLog("GetGattServices result context=connect remote=%s completed=1 gatt_status_failed=%d elapsed_ms=%lld status=%d status_name=%s protocol_error=%s extended_error=unavailable services=%d conn_status_after=%d",
+                remote_id.c_str(),
+                static_cast<int>(gatt_status !=
+                    static_cast<int>(GattCommunicationStatus::Success)),
+                gatt_elapsed_ms, gatt_status,
+                GattStatusName(static_cast<GattCommunicationStatus>(gatt_status)),
+                gatt_protocol_error.c_str(), gatt_service_count, conn_status);
             
             // Strictly wait for ConnectionStatus to be Connected (up to 5s)
             int wait_retry = 0;
@@ -899,6 +1119,7 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
                  co_await winrt::resume_after(std::chrono::milliseconds(500));
                  wait_retry++;
             }
+            conn_status = ConnectionStatusForLog(device);
 
             co_await ui_thread_;
             
@@ -906,18 +1127,23 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
             bool already_in_connected = false;
             {
                 std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
-                if (disconnecting_devices_.count(remote_id) > 0) {
+                in_disconnecting = static_cast<int>(disconnecting_devices_.count(remote_id) > 0);
+                in_connecting = static_cast<int>(connecting_devices_.count(remote_id) > 0);
+                if (in_disconnecting) {
                     should_close = true;
                 }
                 std::lock_guard<std::mutex> lock(devices_mutex_);
-                if (!should_close) {
-                
+
                 // Check if device was already moved to connected_devices_ by OnConnectionStatusChanged
                 auto it_connected = std::find_if(connected_devices_.begin(), connected_devices_.end(),
                     [&remote_id](const auto& pair) { return pair.first == remote_id; });
                 
                 auto it_connecting = std::find_if(currently_connecting_devices_.begin(), currently_connecting_devices_.end(),
                    [&remote_id](const auto& pair) { return pair.first == remote_id; });
+                in_connected = static_cast<int>(it_connected != connected_devices_.end());
+                in_currently_connecting = static_cast<int>(it_connecting != currently_connecting_devices_.end());
+
+                if (!should_close) {
                 
                 // If neither in connected nor connecting list, connection was cancelled/failed
                 if (it_connecting == currently_connecting_devices_.end() && it_connected == connected_devices_.end()) {
@@ -938,6 +1164,9 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
             }
             
             if (should_close) {
+                conn_status = ConnectionStatusForLog(device);
+                logConnectExit("should_close", false,
+                    in_disconnecting ? "disconnect_claimed" : "device_entry_missing");
                 if (device) {
                     device.Close();
                 }
@@ -947,6 +1176,9 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
             }
 
             if (gatt_result.Status() == GattCommunicationStatus::Success && device.ConnectionStatus() == BluetoothConnectionStatus::Connected) {
+                 conn_status = ConnectionStatusForLog(device);
+                 logConnectExit("connected", true,
+                     already_in_connected ? "status_event_already_sent" : "connect_confirmed");
                  // Only send connection state if not already sent by OnConnectionStatusChanged
                  if (!already_in_connected) {
                      flutter::EncodableMap connection_state;
@@ -958,6 +1190,8 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
                  result->Success(flutter::EncodableValue(true));
                  co_return;
             } else {
+                 conn_status = ConnectionStatusForLog(device);
+                 logConnectExit("gatt_failure", false, "gatt_or_status_failure");
                  std::vector<BluetoothLEDevice> devices_to_close;
                  {
                      std::lock_guard<std::mutex> lock(devices_mutex_);
@@ -1017,6 +1251,8 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::ConnectAsync(
 
     if (!error_msg.empty()) {
         co_await ui_thread_;
+        logConnectExit("error", false,
+            error_msg.empty() ? "exception" : error_msg.c_str());
         endConnect();
         result->Success(flutter::EncodableValue(false));
     }
@@ -1034,10 +1270,40 @@ void FlutterBluePlusWinrtPlugin::OnConnectionStatusChanged(const BluetoothLEDevi
         co_await ui_thread_;
         
         std::string remote_id = uint64_to_mac_string(d.BluetoothAddress());
+        const auto connection_status = d.ConnectionStatus();
+        const int status_value = static_cast<int>(connection_status);
+
+        int in_connected = 0;
+        int in_currently_connecting = 0;
+        {
+            std::lock_guard<std::mutex> lock(devices_mutex_);
+            in_connected = static_cast<int>(
+                std::find_if(connected_devices_.begin(), connected_devices_.end(),
+                    [&remote_id](const auto& pair) { return pair.first == remote_id; }) !=
+                connected_devices_.end());
+            in_currently_connecting = static_cast<int>(
+                std::find_if(currently_connecting_devices_.begin(), currently_connecting_devices_.end(),
+                    [&remote_id](const auto& pair) { return pair.first == remote_id; }) !=
+                currently_connecting_devices_.end());
+        }
+        int in_connecting = 0;
+        int in_disconnecting = 0;
+        {
+            std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+            in_connecting = static_cast<int>(connecting_devices_.count(remote_id) > 0);
+            in_disconnecting = static_cast<int>(disconnecting_devices_.count(remote_id) > 0);
+        }
+        const long long attempt_elapsed_ms =
+            ConnectAttemptElapsedMs(remote_id, in_connecting > 0);
+        LifecycleLog("ConnectionStatus event remote=%s status=%d status_name=%s attempt_elapsed_ms=%lld in_connecting=%d in_disconnecting=%d in_connected=%d in_currently_connecting=%d",
+            remote_id.c_str(), status_value, ConnectionStatusName(status_value),
+            attempt_elapsed_ms, in_connecting, in_disconnecting, in_connected,
+            in_currently_connecting);
+
         flutter::EncodableMap connection_state;
         connection_state[flutter::EncodableValue("remote_id")] = flutter::EncodableValue(remote_id);
 
-        if (d.ConnectionStatus() == BluetoothConnectionStatus::Connected) {
+        if (connection_status == BluetoothConnectionStatus::Connected) {
              bool solicited = false;
              {
                  std::lock_guard<std::mutex> lock(devices_mutex_);
@@ -1067,6 +1333,11 @@ void FlutterBluePlusWinrtPlugin::OnConnectionStatusChanged(const BluetoothLEDevi
                  }
              }
 
+             LifecycleLog("ConnectionStatus resolved remote=%s status=%d solicited=%d in_connecting=%d in_disconnecting=%d in_connected=%d in_currently_connecting=%d",
+                 remote_id.c_str(), status_value, static_cast<int>(solicited),
+                 in_connecting, in_disconnecting, in_connected,
+                 in_currently_connecting);
+
              if (solicited) {
                 connection_state[flutter::EncodableValue("connection_state")] = flutter::EncodableValue(1);
                 channel_->InvokeMethod("OnConnectionStateChanged", std::make_unique<flutter::EncodableValue>(connection_state));
@@ -1076,6 +1347,8 @@ void FlutterBluePlusWinrtPlugin::OnConnectionStatusChanged(const BluetoothLEDevi
              }
         } else {
             // Wait for native GATT cleanup before reporting the disconnect.
+            LifecycleLog("ConnectionStatus resolved remote=%s status=%d solicited=false action=remote_disconnect",
+                remote_id.c_str(), status_value);
             Log("OnConnectionStatusChanged: device %s disconnected", remote_id.c_str());
             HandleRemoteDisconnectAsync(remote_id, d);
         }
@@ -1099,7 +1372,27 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::DiscoverServicesAsync(
         if (!device) { error_msg = "device is disconnected"; }
         else {
             co_await winrt::resume_background();
+            const auto gatt_start = std::chrono::steady_clock::now();
+            const int conn_status_before = ConnectionStatusForLog(device);
+            LifecycleLog("GetGattServices call context=discoverServices remote=%s cache=uncached conn_status_before=%d",
+                remote_id.c_str(), conn_status_before);
             auto servicesResult = co_await device.GetGattServicesAsync(BluetoothCacheMode::Uncached);
+            const long long gatt_elapsed_ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - gatt_start).count();
+            const int gatt_status_value = GattStatusForLog(servicesResult);
+            const int gatt_service_count = ServiceCountForLog(servicesResult);
+            const std::string gatt_protocol_error =
+                GattProtocolErrorForLog(servicesResult);
+            const int conn_status_after = ConnectionStatusForLog(device);
+            LifecycleLog("GetGattServices result context=discoverServices remote=%s completed=1 gatt_status_failed=%d elapsed_ms=%lld status=%d status_name=%s protocol_error=%s extended_error=unavailable services=%d conn_status_before=%d conn_status_after=%d",
+                remote_id.c_str(),
+                static_cast<int>(gatt_status_value !=
+                    static_cast<int>(GattCommunicationStatus::Success)),
+                gatt_elapsed_ms, gatt_status_value,
+                GattStatusName(static_cast<GattCommunicationStatus>(gatt_status_value)),
+                gatt_protocol_error.c_str(), gatt_service_count,
+                conn_status_before, conn_status_after);
             if (servicesResult.Status() != GattCommunicationStatus::Success) {
                  error_msg = "GetGattServicesAsync failed";
             } else {
@@ -1594,27 +1887,63 @@ void FlutterBluePlusWinrtPlugin::ClearDeviceResources(std::string remote_id) {
 
 bool FlutterBluePlusWinrtPlugin::BeginDisconnect(const std::string& remote_id, MethodResultPtr result) {
     std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+    int waiters_before = 0;
+    auto it_waiters = disconnect_waiters_.find(remote_id);
+    if (it_waiters != disconnect_waiters_.end()) {
+        waiters_before = static_cast<int>(it_waiters->second.size());
+    }
     if (result) {
         disconnect_waiters_[remote_id].push_back(std::move(result));
     }
-    if (disconnecting_devices_.count(remote_id) > 0) {
-        return false;
+    int waiters_after = 0;
+    it_waiters = disconnect_waiters_.find(remote_id);
+    if (it_waiters != disconnect_waiters_.end()) {
+        waiters_after = static_cast<int>(it_waiters->second.size());
     }
-    disconnecting_devices_.insert(remote_id);
-    return true;
+    const int disconnecting_before =
+        static_cast<int>(disconnecting_devices_.count(remote_id) > 0);
+    const bool duplicate = disconnecting_before > 0;
+    if (!duplicate) {
+        disconnecting_devices_.insert(remote_id);
+    }
+    const int disconnecting_after =
+        static_cast<int>(disconnecting_devices_.count(remote_id) > 0);
+    LifecycleLog("BeginDisconnect remote=%s owner_acquired=%d duplicate=%d waiters_before=%d waiters_after=%d in_connecting=%d disconnecting_before=%d disconnecting_after=%d",
+        remote_id.c_str(), static_cast<int>(!duplicate), static_cast<int>(duplicate),
+        waiters_before, waiters_after,
+        static_cast<int>(connecting_devices_.count(remote_id) > 0),
+        disconnecting_before, disconnecting_after);
+    return !duplicate;
 }
 
 void FlutterBluePlusWinrtPlugin::FinishDisconnect(const std::string& remote_id, const std::string& error_msg) {
     std::vector<MethodResultPtr> waiters;
+    int disconnecting_before = 0;
+    int disconnecting_after = 0;
+    int waiters_before = 0;
+    int waiters_after = 0;
     {
         std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+        disconnecting_before =
+            static_cast<int>(disconnecting_devices_.count(remote_id) > 0);
         disconnecting_devices_.erase(remote_id);
+        disconnecting_after =
+            static_cast<int>(disconnecting_devices_.count(remote_id) > 0);
         auto it = disconnect_waiters_.find(remote_id);
         if (it != disconnect_waiters_.end()) {
+            waiters_before = static_cast<int>(it->second.size());
             waiters = std::move(it->second);
             disconnect_waiters_.erase(it);
         }
+        it = disconnect_waiters_.find(remote_id);
+        if (it != disconnect_waiters_.end()) {
+            waiters_after = static_cast<int>(it->second.size());
+        }
     }
+    LifecycleLog("FinishDisconnect remote=%s result=%s error=%s disconnecting_before=%d disconnecting_after=%d waiters_before=%d waiters_after=%d waiters_completed=%zu",
+        remote_id.c_str(), error_msg.empty() ? "success" : "error",
+        error_msg.c_str(), disconnecting_before, disconnecting_after,
+        waiters_before, waiters_after, waiters.size());
 
     for (auto& waiter : waiters) {
         if (!waiter) continue;
@@ -1627,6 +1956,15 @@ void FlutterBluePlusWinrtPlugin::FinishDisconnect(const std::string& remote_id, 
 }
 
 winrt::Windows::Foundation::IAsyncAction FlutterBluePlusWinrtPlugin::CleanupConnectionAsync(std::string remote_id) {
+    const auto cleanup_start = std::chrono::steady_clock::now();
+    int revoke_failures = 0;
+    int cccd_failures = 0;
+    int device_cast_failures = 0;
+    int mtu_token_failures = 0;
+    int session_failures = 0;
+    int service_failures = 0;
+    int device_close_failures = 0;
+
     std::vector<SubscribedCharacteristic> subscriptions;
     std::vector<winrt::Windows::Foundation::IInspectable> services;
     std::vector<BluetoothLEDevice> devices;
@@ -1634,6 +1972,29 @@ winrt::Windows::Foundation::IAsyncAction FlutterBluePlusWinrtPlugin::CleanupConn
     winrt::event_token mtu_token{};
     bool has_mtu_token = false;
     const std::string prefix = remote_id + ":";
+
+    BluetoothLEDevice status_device = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(devices_mutex_);
+        auto it_connected = std::find_if(
+            connected_devices_.begin(), connected_devices_.end(),
+            [&remote_id](const auto& pair) { return pair.first == remote_id; });
+        if (it_connected != connected_devices_.end()) {
+            status_device = TryBluetoothDeviceForLog(it_connected->second);
+        } else {
+            auto it_connecting = std::find_if(
+                currently_connecting_devices_.begin(),
+                currently_connecting_devices_.end(),
+                [&remote_id](const auto& pair) { return pair.first == remote_id; });
+            if (it_connecting != currently_connecting_devices_.end()) {
+                status_device = TryBluetoothDeviceForLog(it_connecting->second);
+            }
+        }
+    }
+    const int conn_status_before_cleanup = ConnectionStatusForLog(status_device);
+    LifecycleLog("Cleanup start remote=%s conn_status_before=%d conn_status_name=%s",
+        remote_id.c_str(), conn_status_before_cleanup,
+        ConnectionStatusName(conn_status_before_cleanup));
 
     {
         std::lock_guard<std::mutex> lock(devices_mutex_);
@@ -1661,14 +2022,14 @@ winrt::Windows::Foundation::IAsyncAction FlutterBluePlusWinrtPlugin::CleanupConn
             service_cache_.erase(it_services);
         }
 
-        auto erase_device = [this, &remote_id, &devices](
+        auto erase_device = [this, &remote_id, &devices, &device_cast_failures](
             std::vector<std::pair<std::string, winrt::Windows::Foundation::IInspectable>>& list) {
             for (auto it = list.begin(); it != list.end(); ) {
                 if (it->first == remote_id) {
                     try {
                         auto device = it->second.as<BluetoothLEDevice>();
                         if (device) devices.push_back(device);
-                    } catch (...) {}
+                    } catch (...) { ++device_cast_failures; }
                     it = list.erase(it);
                 } else {
                     ++it;
@@ -1693,48 +2054,174 @@ winrt::Windows::Foundation::IAsyncAction FlutterBluePlusWinrtPlugin::CleanupConn
         rssi_cache_.erase(remote_id);
     }
 
+    LifecycleLog("Cleanup snapshot remote=%s subscriptions=%d services=%d devices=%d has_session=%d has_mtu_token=%d",
+        remote_id.c_str(), static_cast<int>(subscriptions.size()),
+        static_cast<int>(services.size()), static_cast<int>(devices.size()),
+        static_cast<int>(session != nullptr), static_cast<int>(has_mtu_token));
+
     // Revoke notification handlers before touching the CCCD.
     for (auto& subscription : subscriptions) {
+        const auto resource_start = std::chrono::steady_clock::now();
         try {
             auto characteristic = subscription.characteristic.as<GattCharacteristic>();
             if (characteristic) characteristic.ValueChanged(subscription.token);
-        } catch (...) {}
+            LifecycleLog("Cleanup resource remote=%s type=subscription_revocation existed=%d attempted=%d completed=1 elapsed_ms=%lld",
+                remote_id.c_str(), static_cast<int>(characteristic != nullptr),
+                static_cast<int>(characteristic != nullptr),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count());
+        } catch (...) {
+            ++revoke_failures;
+            LifecycleLog("Cleanup resource remote=%s type=subscription_revocation existed=1 attempted=1 completed=0 exception=1 elapsed_ms=%lld",
+                remote_id.c_str(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count());
+        }
     }
 
     // Disable CCCD subscriptions and wait for the native write to complete.
     co_await winrt::resume_background();
     for (auto& subscription : subscriptions) {
+        const auto resource_start = std::chrono::steady_clock::now();
         try {
             auto characteristic = subscription.characteristic.as<GattCharacteristic>();
             if (characteristic) {
-                co_await characteristic.WriteClientCharacteristicConfigurationDescriptorAsync(
+                const auto cccd_status = co_await characteristic.WriteClientCharacteristicConfigurationDescriptorAsync(
                     GattClientCharacteristicConfigurationDescriptorValue::None);
+                const bool cccd_failed =
+                    cccd_status != GattCommunicationStatus::Success;
+                LifecycleLog("Cleanup resource remote=%s type=cccd_write existed=1 attempted=1 completed=%d failed=%d elapsed_ms=%lld status=%d status_name=%s protocol_error=unavailable",
+                    remote_id.c_str(), static_cast<int>(!cccd_failed),
+                    static_cast<int>(cccd_failed),
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - resource_start).count(),
+                    static_cast<int>(cccd_status),
+                    GattStatusName(cccd_status));
+            } else {
+                LifecycleLog("Cleanup resource remote=%s type=cccd_write existed=0 attempted=0 completed=1 elapsed_ms=%lld",
+                    remote_id.c_str(),
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - resource_start).count());
             }
-        } catch (...) {}
+        } catch (...) {
+            ++cccd_failures;
+            LifecycleLog("Cleanup resource remote=%s type=cccd_write existed=1 attempted=1 completed=0 exception=1 elapsed_ms=%lld",
+                remote_id.c_str(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count());
+        }
     }
 
     co_await ui_thread_;
 
     if (session) {
+        const auto resource_start = std::chrono::steady_clock::now();
         try {
             auto gatt_session = session.as<GattSession>();
             if (gatt_session) {
                 if (has_mtu_token) {
-                    try { gatt_session.MaxPduSizeChanged(mtu_token); } catch (...) {}
+                    const auto token_start = std::chrono::steady_clock::now();
+                    try {
+                        gatt_session.MaxPduSizeChanged(mtu_token);
+                        LifecycleLog("Cleanup resource remote=%s type=mtu_token_revoke existed=1 attempted=1 completed=1 elapsed_ms=%lld",
+                            remote_id.c_str(),
+                            std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - token_start).count());
+                    } catch (...) {
+                        ++mtu_token_failures;
+                        LifecycleLog("Cleanup resource remote=%s type=mtu_token_revoke existed=1 attempted=1 completed=0 exception=1 elapsed_ms=%lld",
+                            remote_id.c_str(),
+                            std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now() - token_start).count());
+                    }
+                } else {
+                    LifecycleLog("Cleanup resource remote=%s type=mtu_token_revoke existed=0 attempted=0 completed=1 elapsed_ms=0",
+                        remote_id.c_str());
                 }
                 gatt_session.Close();
+                LifecycleLog("Cleanup resource remote=%s type=gatt_session existed=1 attempted=1 completed=1 elapsed_ms=%lld",
+                    remote_id.c_str(),
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - resource_start).count());
+            } else {
+                LifecycleLog("Cleanup resource remote=%s type=gatt_session existed=0 attempted=0 completed=1 elapsed_ms=0",
+                    remote_id.c_str());
             }
-        } catch (...) {}
+        } catch (...) {
+            ++session_failures;
+            LifecycleLog("Cleanup resource remote=%s type=gatt_session existed=1 attempted=1 completed=0 exception=1 elapsed_ms=%lld",
+                remote_id.c_str(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count());
+        }
+    } else {
+        LifecycleLog("Cleanup resource remote=%s type=gatt_session existed=0 attempted=0 completed=1 elapsed_ms=0",
+            remote_id.c_str());
+        if (!has_mtu_token) {
+            LifecycleLog("Cleanup resource remote=%s type=mtu_token_revoke existed=0 attempted=0 completed=1 elapsed_ms=0",
+                remote_id.c_str());
+        }
     }
     for (auto& inspectable : services) {
+        const auto resource_start = std::chrono::steady_clock::now();
         try {
             auto service = inspectable.as<GattDeviceService>();
             if (service) service.Close();
-        } catch (...) {}
+            LifecycleLog("Cleanup resource remote=%s type=gatt_service existed=%d attempted=%d completed=1 elapsed_ms=%lld",
+                remote_id.c_str(), static_cast<int>(service != nullptr),
+                static_cast<int>(service != nullptr),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count());
+        } catch (...) {
+            ++service_failures;
+            LifecycleLog("Cleanup resource remote=%s type=gatt_service existed=1 attempted=1 completed=0 exception=1 elapsed_ms=%lld",
+                remote_id.c_str(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count());
+        }
     }
     for (auto& device : devices) {
-        try { if (device) device.Close(); } catch (...) {}
+        const auto resource_start = std::chrono::steady_clock::now();
+        const int conn_status_before_close = ConnectionStatusForLog(device);
+        try {
+            if (device) device.Close();
+            const int conn_status_after_close = ConnectionStatusForLog(device);
+            LifecycleLog("Cleanup resource remote=%s type=bluetoothledevice existed=%d attempted=%d completed=1 elapsed_ms=%lld conn_status_before=%d conn_status_after=%d",
+                remote_id.c_str(), static_cast<int>(device != nullptr),
+                static_cast<int>(device != nullptr),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count(),
+                conn_status_before_close, conn_status_after_close);
+        } catch (...) {
+            ++device_close_failures;
+            LifecycleLog("Cleanup resource remote=%s type=bluetoothledevice existed=1 attempted=1 completed=0 exception=1 elapsed_ms=%lld conn_status_before=%d",
+                remote_id.c_str(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - resource_start).count(),
+                conn_status_before_close);
+        }
     }
+
+    int conn_status_after_cleanup = -2;
+    for (auto& device : devices) {
+        const int status = ConnectionStatusForLog(device);
+        if (status != -2) {
+            conn_status_after_cleanup = status;
+            break;
+        }
+    }
+    const long long cleanup_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - cleanup_start).count();
+    LifecycleLog("Cleanup end remote=%s duration_ms=%lld conn_status_after=%d conn_status_name=%s subscriptions=%d services=%d devices=%d has_session=%d revoke_failures=%d cccd_failures=%d device_cast_failures=%d mtu_token_failures=%d session_failures=%d service_failures=%d device_close_failures=%d",
+        remote_id.c_str(), cleanup_ms, conn_status_after_cleanup,
+        ConnectionStatusName(conn_status_after_cleanup),
+        static_cast<int>(subscriptions.size()),
+        static_cast<int>(services.size()), static_cast<int>(devices.size()),
+        static_cast<int>(session != nullptr), revoke_failures, cccd_failures,
+        device_cast_failures, mtu_token_failures, session_failures,
+        service_failures, device_close_failures);
+    RecordCleanupEnd(remote_id);
 }
 
 winrt::fire_and_forget FlutterBluePlusWinrtPlugin::DisconnectAsync(
@@ -1771,13 +2258,20 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::HandleRemoteDisconnectAsync(
     BluetoothLEDevice device) {
     co_await ui_thread_;
 
-    if (!BeginDisconnect(remote_id, nullptr)) {
+    const bool owner_acquired = BeginDisconnect(remote_id, nullptr);
+    LifecycleLog("RemoteDisconnect begin remote=%s owner_acquired=%d",
+        remote_id.c_str(), static_cast<int>(owner_acquired));
+    if (!owner_acquired) {
+        LifecycleLog("RemoteDisconnect finish remote=%s result=deferred_to_owner cleanup_completed=0",
+            remote_id.c_str());
         try { if (device) device.Close(); } catch (...) {}
         co_return;
     }
 
+    bool cleanup_completed = false;
     try {
         co_await CleanupConnectionAsync(remote_id);
+        cleanup_completed = true;
         try { if (device) device.Close(); } catch (...) {}
         co_await ui_thread_;
         if (channel_) {
@@ -1790,8 +2284,12 @@ winrt::fire_and_forget FlutterBluePlusWinrtPlugin::HandleRemoteDisconnectAsync(
         try { if (device) device.Close(); } catch (...) {}
     }
 
+    LifecycleLog("RemoteDisconnect cleanup remote=%s completed=%d",
+        remote_id.c_str(), static_cast<int>(cleanup_completed));
     co_await ui_thread_;
     FinishDisconnect(remote_id, "");
+    LifecycleLog("RemoteDisconnect finish remote=%s result=true cleanup_completed=%d",
+        remote_id.c_str(), static_cast<int>(cleanup_completed));
 }
 
 winrt::fire_and_forget FlutterBluePlusWinrtPlugin::PeriodicConnectionCheck() {
@@ -1827,6 +2325,29 @@ void FlutterBluePlusWinrtPlugin::HandleMethodCall(const flutter::MethodCall<flut
     const auto& method = method_call.method_name();
     if (method == "flutterRestart") {
         int count = 0;
+        int connected_before = 0;
+        int currently_connecting_before = 0;
+        int connecting_set_before = 0;
+        int disconnecting_set_before = 0;
+        int waiter_entries_before = 0;
+        int waiter_count_before = 0;
+        {
+            std::lock_guard<std::mutex> lock(devices_mutex_);
+            connected_before = static_cast<int>(connected_devices_.size());
+            currently_connecting_before = static_cast<int>(currently_connecting_devices_.size());
+        }
+        {
+            std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+            connecting_set_before = static_cast<int>(connecting_devices_.size());
+            disconnecting_set_before = static_cast<int>(disconnecting_devices_.size());
+            waiter_entries_before = static_cast<int>(disconnect_waiters_.size());
+            for (const auto& waiters : disconnect_waiters_) {
+                waiter_count_before += static_cast<int>(waiters.second.size());
+            }
+        }
+        LifecycleLog("FlutterRestart before connected=%d currently_connecting=%d connecting_set=%d disconnecting_set=%d waiter_entries=%d waiter_count=%d",
+            connected_before, currently_connecting_before, connecting_set_before,
+            disconnecting_set_before, waiter_entries_before, waiter_count_before);
         watcher_.Stop();
 
         std::vector<BluetoothLEDevice> to_close;
@@ -1861,6 +2382,31 @@ void FlutterBluePlusWinrtPlugin::HandleMethodCall(const flutter::MethodCall<flut
         service_cache_.clear();
 
         for (auto& d : to_close) { try { d.Close(); } catch(...) {} }
+
+        int connected_after = 0;
+        int currently_connecting_after = 0;
+        int connecting_set_after = 0;
+        int disconnecting_set_after = 0;
+        int waiter_entries_after = 0;
+        int waiter_count_after = 0;
+        {
+            std::lock_guard<std::mutex> lock(devices_mutex_);
+            connected_after = static_cast<int>(connected_devices_.size());
+            currently_connecting_after = static_cast<int>(currently_connecting_devices_.size());
+        }
+        {
+            std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+            connecting_set_after = static_cast<int>(connecting_devices_.size());
+            disconnecting_set_after = static_cast<int>(disconnecting_devices_.size());
+            waiter_entries_after = static_cast<int>(disconnect_waiters_.size());
+            for (const auto& waiters : disconnect_waiters_) {
+                waiter_count_after += static_cast<int>(waiters.second.size());
+            }
+        }
+        LifecycleLog("FlutterRestart after connected=%d currently_connecting=%d connecting_set=%d disconnecting_set=%d waiter_entries=%d waiter_count=%d devices_closed=%d result_count=%d",
+            connected_after, currently_connecting_after, connecting_set_after,
+            disconnecting_set_after, waiter_entries_after, waiter_count_after,
+            static_cast<int>(to_close.size()), count);
 
         result->Success(flutter::EncodableValue(count)); return;
     }

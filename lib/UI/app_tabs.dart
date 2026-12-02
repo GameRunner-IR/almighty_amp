@@ -9,21 +9,17 @@ enum AppTab {
   presets,
   drums,
   jamTracks,
-  looper,
+
   settings,
 }
 
 /// Returns the visible tabs for [device].
-///
-/// The Looper is a dedicated page only for the Mighty MKII family. Other
-/// devices keep the original five-tab layout.
 List<AppTab> appTabsForDevice(NuxDevice device) {
   return <AppTab>[
     AppTab.editor,
     AppTab.presets,
     AppTab.drums,
     AppTab.jamTracks,
-    if (device.supportsLooperTab) AppTab.looper,
     AppTab.settings,
   ];
 }
@@ -47,8 +43,7 @@ extension AppTabPresentation on AppTab {
         return 'Drums';
       case AppTab.jamTracks:
         return 'Jam Tracks';
-      case AppTab.looper:
-        return 'Looper';
+
       case AppTab.settings:
         return 'Settings';
     }
@@ -64,8 +59,7 @@ extension AppTabPresentation on AppTab {
         return MightierIcons.drum;
       case AppTab.jamTracks:
         return Icons.queue_music;
-      case AppTab.looper:
-        return MightierIcons.repeat;
+
       case AppTab.settings:
         return Icons.settings;
     }

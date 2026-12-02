@@ -83,9 +83,7 @@ abstract class NuxDevice extends ChangeNotifier {
   ValueFormatter? get decibelFormatter => null;
   bool get jamTrackChannelChange => false;
 
-  /// Whether this device exposes the dedicated Mighty MKII Looper tab.
-  /// The Looper is shared by all MKII models and hidden everywhere else.
-  bool get supportsLooperTab => false;
+
 
   /// Whether the global Settings page shows automatic cabinet matching.
   /// Devices without cabinet switching can override this to hide the option.

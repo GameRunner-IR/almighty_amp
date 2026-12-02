@@ -5,6 +5,8 @@ import 'NuxMightyPlugPro.dart';
 import 'communication/plugProCommunication.dart';
 import '../../platform/simpleSharedPrefs.dart';
 import 'effects/plug_pro/EQ.dart';
+
+import 'features/looper.dart';
 import 'features/mk2Looper.dart';
 import 'presets/Mighty20Mk2Preset.dart';
 
@@ -61,7 +63,7 @@ class Mk2Patch {
 /// On top of the Plug Pro model, the MKII exposes 21 patches: 7 physical
 /// presets, each with 3 Pro Scenes. A patch is recalled with a single MIDI
 /// Program Change whose number is `preset * 3 + scene`.
-class NuxMighty20Mk2 extends NuxMightyPlugPro with Mk2Looper {
+class NuxMighty20Mk2 extends NuxMightyPlugPro implements Looper {
   /// Number of Pro Scenes stored inside every physical preset.
   static const proScenesPerPreset = Mk2Patch.scenesPerPreset;
 
@@ -76,6 +78,33 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro with Mk2Looper {
     return Mighty20Mk2Preset(
         device: this, channel: channel, channelName: channelName);
   }
+
+  late final Mk2Looper _mk2Looper = Mk2Looper(deviceControl);
+
+  @override
+  int get loopState => _mk2Looper.loopState;
+  @override
+  int get loopUndoState => _mk2Looper.loopUndoState;
+  @override
+  int get loopRecordMode => _mk2Looper.loopRecordMode;
+  @override
+  double get loopLevel => _mk2Looper.loopLevel;
+  @override
+  void looperRecordPlay() => _mk2Looper.looperRecordPlay();
+  @override
+  void looperStop() => _mk2Looper.looperStop();
+  @override
+  void looperClear() => _mk2Looper.looperClear();
+  @override
+  void looperUndoRedo() => _mk2Looper.looperUndoRedo();
+  @override
+  void looperLevel(int vol) => _mk2Looper.looperLevel(vol);
+  @override
+  void looperNrAr(bool auto) => _mk2Looper.looperNrAr(auto);
+  @override
+  void requestLooperSettings() => _mk2Looper.requestLooperSettings();
+  @override
+  Stream<LooperData> getLooperDataStream() => _mk2Looper.getLooperDataStream();
 
   NuxMighty20Mk2(super.devControl) {
     // MKII has 21 patch slots (7 presets * 3 Pro Scenes).
@@ -190,8 +219,7 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro with Mk2Looper {
   @override
   bool get supportsIRNames => false;
 
-  @override
-  bool get supportsLooperTab => true;
+
 
   @override
   int get deviceQRId => 21;

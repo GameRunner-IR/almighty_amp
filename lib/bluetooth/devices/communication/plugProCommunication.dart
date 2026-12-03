@@ -611,97 +611,48 @@ class PlugProCommunication extends DeviceCommunication {
     device.deviceControl.sendBLEData(data);
   }
 
-  @visibleForTesting
-  static bool isPresetDataBoundary(List<int> data, int pos) {
-    if (pos < 3 || pos + 1 >= data.length) return false;
-    return data[pos - 3] == MidiMessageValues.sysExStart &&
-        data[pos - 2] == 0x43 &&
-        data[pos - 1] == 0x58 &&
-        data[pos] == SysexPrivacy.kSYSEX_PRIVATE &&
-        data[pos + 1] == SyxMsg.kSYX_PRESET;
-  }
-
   List<List<int>> _splitPresetData(List<int> data) {
     List<List<int>> presetData = [];
-    int start = 0;
+    int pos = 0;
 
-    // Sometimes MPPro sends several preset data pieces in one payload.
-    // Boundaries are identified by the full SysEx preset header, never by a
-    // raw 0x70 byte alone, because 0x70 is a valid 7-bit SysEx payload byte.
-    for (int i = 3; i < data.length - 1; i++) {
-      if (!isPresetDataBoundary(data, i)) continue;
-      if (i - 3 > start) {
-        presetData.add(data.sublist(start, i - 3));
+    //sometimes MPPro sends several data pieces in one payload.
+    //Let's split it here
+    do {
+      pos = data.indexOf(SysexPrivacy.kSYSEX_PRIVATE);
+
+      if (pos > 0) {
+        var sublist = data.sublist(0, pos - 1);
+        presetData.add(sublist);
+        if (data.length >= pos + 1) data = data.sublist(pos + 1);
+      } else {
+        if (data.length > 2) presetData.add(data);
       }
-      start = i + 1; // keep message from SyxMsg.kSYX_PRESET onward
-      i += 1;
-    }
-
-    if (start < data.length) {
-      presetData.add(data.sublist(start));
-    }
+    } while (pos > 0);
 
     return presetData;
   }
 
-  @visibleForTesting
-  void handlePresetDataPieceForTest(List<int> data) => _handlePresetDataPiece(data);
-
   void _handlePresetDataPiece(List<int> data) {
     List<List<int>> presetData = _splitPresetData(data);
 
-    for (List<int> piece in presetData) {
-      var data = piece;
-      // Remove trailing BLE-MIDI/SysEx transport bytes if present. Payload
-      // bytes are 7-bit, so 0x80 is never part of a preset payload.
-      while (data.isNotEmpty && data.last == 0x80) {
-        data = data.sublist(0, data.length - 1);
-      }
-      if (data.isNotEmpty && data.last == MidiMessageValues.sysExEnd) {
-        data = data.sublist(0, data.length - 1);
-        while (data.isNotEmpty && data.last == 0x80) {
-          data = data.sublist(0, data.length - 1);
-        }
-      }
-
-      // [msg, dir, patch, pieceInfo, ...payload]
-      if (data.length < 5) {
-        debugPrint('Ignoring malformed preset piece: too short (${data.length})');
-        continue;
-      }
-
-      if (data[0] != SyxMsg.kSYX_PRESET) {
-        debugPrint(
-            'Ignoring malformed preset piece: unexpected message ${data[0]}');
-        continue;
+    for (List<int> data in presetData) {
+      //remove last 2 bytes if needed
+      if (data[data.length - 1] == MidiMessageValues.sysExEnd) {
+        data = data.sublist(0, data.length - 2);
       }
 
       var total = (data[3] & 0xf0) >> 4;
       var current = data[3] & 0x0f;
 
-      if (total <= 0 || current >= total) {
-        debugPrint(
-            'Ignoring malformed preset piece: total=$total current=$current');
-        continue;
-      }
+      debugPrint('preset ${data[2] + 1}, piece ${current + 1} of $total');
 
       final patchIndex = data[2];
       if (patchIndex < 0 || patchIndex >= device.patchesCount) continue;
 
       var preset = device.getPreset(patchIndex);
-      final payload = data.sublist(4);
-      if (payload.isEmpty) {
-        debugPrint('Ignoring malformed preset piece: empty payload');
-        continue;
-      }
-
       if (current == 0) preset.resetNuxData();
 
-      if (!preset.addNuxPayloadPiece(payload, current, total)) {
-        debugPrint(
-            'Ignoring malformed preset piece: could not store part $current/$total');
-        continue;
-      }
+      preset.addNuxPayloadPiece(data.sublist(4), current, total);
 
       if (preset.payloadPiecesReady()) {
         if (device.shouldApplyDevicePresetData(patchIndex)) {

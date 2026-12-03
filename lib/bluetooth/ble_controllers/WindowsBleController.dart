@@ -21,23 +21,6 @@ import 'BLEController.dart';
 class WindowsBleController extends BLEController {
   WindowsBleController(List<String> forcedDevices) : super(forcedDevices);
 
-  static final Stopwatch _lifecycleWatch = Stopwatch()..start();
-
-  static void _logLifecycle(
-    String event, {
-    int? generation,
-    String? deviceId,
-    String details = '',
-  }) {
-    final buffer = StringBuffer(
-      '[BLE-LIFECYCLE][+${_lifecycleWatch.elapsedMilliseconds}ms] $event',
-    );
-    if (generation != null) buffer.write(' gen=$generation');
-    if (deviceId != null) buffer.write(' dev=$deviceId');
-    if (details.isNotEmpty) buffer.write(' $details');
-    debugPrint(buffer.toString());
-  }
-
   StreamSubscription<BluetoothAdapterState>? _adapterStateSubscription;
   StreamSubscription<List<ScanResult>>? _scanSubscription;
   StreamSubscription<BluetoothConnectionState>? _connectionSubscription;
@@ -237,12 +220,6 @@ class WindowsBleController extends BLEController {
     final deviceId = ownDevice.id;
 
     if (_disconnectInProgress || _cleanupInProgress) {
-      _logLifecycle(
-        'connect_denied',
-        generation: _connectionAttempt,
-        deviceId: deviceId,
-        details: 'reason=native_cleanup',
-      );
       debugPrint("WindowsBle: Denying connect during native cleanup");
       return null;
     }
@@ -252,18 +229,11 @@ class WindowsBleController extends BLEController {
         (_connectInProgress ||
             _connectedDevice != null ||
             _pendingDeviceId == deviceId)) {
-      _logLifecycle(
-        'connect_denied',
-        generation: _connectionAttempt,
-        deviceId: deviceId,
-        details: 'reason=secondary_connection',
-      );
       debugPrint("WindowsBle: Denying secondary connection!");
       return null;
     }
 
     final generation = ++_connectionAttempt;
-    final attemptWatch = Stopwatch()..start();
     _pendingDeviceId = deviceId;
     _connectInProgress = true;
     _linkUp = false;
@@ -271,13 +241,6 @@ class WindowsBleController extends BLEController {
     _midiCharacteristic = null;
     stopScanning();
     setMidiSetupStatus(MidiSetupStatus.deviceConnecting);
-
-    _logLifecycle(
-      'connect_attempt_start',
-      generation: generation,
-      deviceId: deviceId,
-      details: 'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected}',
-    );
 
     await _connectionSubscription?.cancel();
     if (generation != _connectionAttempt) return null;
@@ -293,39 +256,9 @@ class WindowsBleController extends BLEController {
         autoConnect: false,
         timeout: const Duration(seconds: 5),
       );
-      _logLifecycle(
-        'connect_returned',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'attempt_ms=${attemptWatch.elapsedMilliseconds} '
-            'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected}',
-      );
-      if (generation != _connectionAttempt) {
-        _logLifecycle(
-          'connect_generation_stale',
-          generation: generation,
-          deviceId: deviceId,
-          details: 'current_gen=$_connectionAttempt',
-        );
-        return null;
-      }
+      if (generation != _connectionAttempt) return null;
 
-      final linkReady = await _waitForLinkUp(generation, bluetoothDevice);
-      _logLifecycle(
-        'link_wait_caller_result',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'result=$linkReady link_up=$_linkUp '
-            'fbp_connected=${bluetoothDevice.isConnected} '
-            'attempt_ms=${attemptWatch.elapsedMilliseconds}',
-      );
-      if (!linkReady) {
-        _logLifecycle(
-          'connect_link_failed',
-          generation: generation,
-          deviceId: deviceId,
-          details: 'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected}',
-        );
+      if (!await _waitForLinkUp(generation, bluetoothDevice)) {
         debugPrint("WindowsBle: no confirmed link before GATT discovery");
         if (generation == _connectionAttempt) {
           await _abortConnection(generation, bluetoothDevice);
@@ -416,34 +349,8 @@ class WindowsBleController extends BLEController {
     int generation,
     BluetoothDevice bluetoothDevice,
   ) async {
-    final deviceId = bluetoothDevice.remoteId.str;
-    _logLifecycle(
-      'link_wait_start',
-      generation: generation,
-      deviceId: deviceId,
-      details: 'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected}',
-    );
-
-    if (generation != _connectionAttempt) {
-      _logLifecycle(
-        'link_wait_result',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'path=stale_generation result=false link_up=$_linkUp '
-            'fbp_connected=${bluetoothDevice.isConnected}',
-      );
-      return false;
-    }
-    if (_linkUp && bluetoothDevice.isConnected) {
-      _logLifecycle(
-        'link_wait_result',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'path=fast result=true link_up=$_linkUp '
-            'fbp_connected=${bluetoothDevice.isConnected}',
-      );
-      return true;
-    }
+    if (generation != _connectionAttempt) return false;
+    if (_linkUp && bluetoothDevice.isConnected) return true;
 
     final linkEvent = Completer<BluetoothConnectionState>();
     final subscription = bluetoothDevice.connectionState.listen(
@@ -464,51 +371,15 @@ class WindowsBleController extends BLEController {
         const Duration(seconds: 2),
         onTimeout: () => BluetoothConnectionState.disconnected,
       );
-      final stateLabel = state == BluetoothConnectionState.connected
-          ? 'connected'
-          : 'not_connected';
-      if (generation != _connectionAttempt) {
-        _logLifecycle(
-          'link_wait_result',
-          generation: generation,
-          deviceId: deviceId,
-          details: 'path=event state=$stateLabel result=false link_up=$_linkUp '
-              'fbp_connected=${bluetoothDevice.isConnected}',
-        );
-        return false;
-      }
-      if (state != BluetoothConnectionState.connected) {
-        _logLifecycle(
-          'link_wait_result',
-          generation: generation,
-          deviceId: deviceId,
-          details: 'path=event state=$stateLabel result=false link_up=$_linkUp '
-              'fbp_connected=${bluetoothDevice.isConnected}',
-        );
-        return false;
-      }
+      if (generation != _connectionAttempt) return false;
+      if (state != BluetoothConnectionState.connected) return false;
 
       // FBP updates its connection cache before delivering the event to our
       // main listener. Accept FBP's state as confirmation too, but never let
       // discovery proceed while FBP reports disconnected.
       if (!_linkUp && bluetoothDevice.isConnected) _linkUp = true;
-      final result = _linkUp && bluetoothDevice.isConnected;
-      _logLifecycle(
-        'link_wait_result',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'path=event state=$stateLabel result=$result link_up=$_linkUp '
-            'fbp_connected=${bluetoothDevice.isConnected}',
-      );
-      return result;
+      return _linkUp && bluetoothDevice.isConnected;
     } catch (e) {
-      _logLifecycle(
-        'link_wait_error',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'result=false error=$e link_up=$_linkUp '
-            'fbp_connected=${bluetoothDevice.isConnected}',
-      );
       debugPrint('WindowsBle: waiting for link-up failed $e');
       return false;
     } finally {
@@ -591,28 +462,7 @@ class WindowsBleController extends BLEController {
     int generation,
     BluetoothDevice bluetoothDevice,
   ) async {
-    final deviceId = bluetoothDevice.remoteId.str;
-    if (generation != _connectionAttempt || _cleanupInProgress) {
-      final reason = generation != _connectionAttempt
-          ? 'stale_generation'
-          : 'cleanup_in_progress';
-      _logLifecycle(
-        'abort_skip',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'reason=$reason link_up=$_linkUp '
-            'fbp_connected=${bluetoothDevice.isConnected}',
-      );
-      return;
-    }
-
-    final abortWatch = Stopwatch()..start();
-    _logLifecycle(
-      'abort_start',
-      generation: generation,
-      deviceId: deviceId,
-      details: 'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected}',
-    );
+    if (generation != _connectionAttempt || _cleanupInProgress) return;
 
     _connectionAttempt++;
     _cleanupInProgress = true;
@@ -628,12 +478,6 @@ class WindowsBleController extends BLEController {
     try {
       await bluetoothDevice.disconnect();
     } catch (e) {
-      _logLifecycle(
-        'abort_error',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'error=$e',
-      );
       debugPrint("WindowsBle: cleanup disconnect error $e");
     } finally {
       final ownsFinalState = generation + 1 == _connectionAttempt;
@@ -644,15 +488,6 @@ class WindowsBleController extends BLEController {
         _announcedDeviceIds.clear();
         setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
       }
-      _logLifecycle(
-        'abort_end',
-        generation: generation,
-        deviceId: deviceId,
-        details: 'duration_ms=${abortWatch.elapsedMilliseconds} '
-            'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected} '
-            'cleanup_in_progress=$_cleanupInProgress '
-            'owns_final_state=$ownsFinalState',
-      );
     }
   }
 
@@ -691,35 +526,9 @@ class WindowsBleController extends BLEController {
   @override
   Future<void> disconnectDevice() async {
     final device = _connectedDevice;
-    if (device == null) {
-      _logLifecycle(
-        'disconnect_skip',
-        generation: _connectionAttempt,
-        details: 'reason=no_connected_device',
-      );
-      return;
-    }
-    if (_disconnectInProgress || _cleanupInProgress) {
-      final reason = _disconnectInProgress
-          ? 'disconnect_in_progress'
-          : 'cleanup_in_progress';
-      _logLifecycle(
-        'disconnect_skip',
-        generation: _connectionAttempt,
-        details: 'reason=$reason',
-      );
-      return;
-    }
-    final windowsDevice = device as WindowsBleDevice;
-    final bluetoothDevice = windowsDevice.device;
-    final deviceId = windowsDevice.id;
-    final disconnectWatch = Stopwatch()..start();
-    _logLifecycle(
-      'disconnect_start',
-      generation: _connectionAttempt,
-      deviceId: deviceId,
-      details: 'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected}',
-    );
+    if (device == null) return;
+    if (_disconnectInProgress || _cleanupInProgress) return;
+    final bluetoothDevice = (device as WindowsBleDevice).device;
 
     _disconnectInProgress = true;
     try {
@@ -728,12 +537,6 @@ class WindowsBleController extends BLEController {
       // closure, and device-reference release have completed.
       await bluetoothDevice.disconnect();
     } catch (e) {
-      _logLifecycle(
-        'disconnect_error',
-        generation: _connectionAttempt,
-        deviceId: deviceId,
-        details: 'error=$e',
-      );
       debugPrint("WindowsBle: disconnect error $e");
     } finally {
       // Invalidate callbacks belonging to this attempt so a late connection
@@ -750,13 +553,6 @@ class WindowsBleController extends BLEController {
       _announcedDeviceIds.clear();
       _disconnectInProgress = false;
       setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
-      _logLifecycle(
-        'disconnect_end',
-        generation: _connectionAttempt,
-        deviceId: deviceId,
-        details: 'duration_ms=${disconnectWatch.elapsedMilliseconds} '
-            'link_up=$_linkUp fbp_connected=${bluetoothDevice.isConnected}',
-      );
     }
   }
 

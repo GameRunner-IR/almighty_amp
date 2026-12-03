@@ -148,19 +148,16 @@ abstract class Preset {
   }
 
   //receives data chunk from a device
-  bool addNuxPayloadPiece(List<int> data, int part, int total) {
-    if (total <= 0) return false;
-    if (part < 0 || part >= total) return false;
+  void addNuxPayloadPiece(List<int> data, int part, int total) {
+    if (total == 0) return;
     if (nuxDataPieces.length != total) {
       nuxDataPieces = List.filled(total, []);
     }
 
     nuxDataPieces[part] = data;
-    return true;
   }
 
   bool payloadPiecesReady() {
-    if (nuxDataPieces.isEmpty) return false;
     for (int i = 0; i < nuxDataPieces.length; i++) {
       if (nuxDataPieces[i].isEmpty) return false;
     }

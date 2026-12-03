@@ -306,55 +306,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_blue_plus:
-    dependency: "direct main"
-    description:
-      path: "plugins/flutter_blue_plus/flutter_blue_plus"
-      relative: true
-    source: path
-    version: "2.3.16"
-  flutter_blue_plus_android:
-    dependency: "direct overridden"
-    description:
-      path: "plugins/flutter_blue_plus/flutter_blue_plus_android"
-      relative: true
-    source: path
-    version: "9.0.5"
-  flutter_blue_plus_darwin:
-    dependency: "direct overridden"
-    description:
-      path: "plugins/flutter_blue_plus/flutter_blue_plus_darwin"
-      relative: true
-    source: path
-    version: "9.0.5"
-  flutter_blue_plus_linux:
-    dependency: "direct overridden"
-    description:
-      path: "plugins/flutter_blue_plus/flutter_blue_plus_linux"
-      relative: true
-    source: path
-    version: "9.0.6"
-  flutter_blue_plus_platform_interface:
-    dependency: "direct overridden"
-    description:
-      path: "plugins/flutter_blue_plus/flutter_blue_plus_platform_interface"
-      relative: true
-    source: path
-    version: "9.0.4"
-  flutter_blue_plus_web:
-    dependency: "direct overridden"
-    description:
-      path: "plugins/flutter_blue_plus/flutter_blue_plus_web"
-      relative: true
-    source: path
-    version: "9.0.4"
-  flutter_blue_plus_winrt:
-    dependency: "direct overridden"
-    description:
-      path: "plugins/flutter_blue_plus/flutter_blue_plus_winrt"
-      relative: true
-    source: path
-    version: "0.0.20+almighty.1"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
@@ -438,14 +389,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.1"
-  flutter_web_bluetooth:
-    dependency: "direct main"
-    description:
-      name: flutter_web_bluetooth
-      sha256: fcd03e2e5f82edcedcbc940f1b6a0635a50757374183254f447640886c53208e
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.4"
   flutter_web_plugins:
     dependency: transitive
     description: flutter
@@ -539,14 +482,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
-  js:
-    dependency: transitive
-    description:
-      name: js
-      sha256: "53385261521cc4a0c4658fd0ad07a7d14591cf8fc33abbceae306ddb974888dc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.7.2"
   json_annotation:
     dependency: transitive
     description:
@@ -662,10 +597,10 @@ packages:
     dependency: transitive
     description:
       name: material_ui
-      sha256: a6b19012df437a356cbc01f8ea22a105e07194c47c9a6009da0032a0ce35c4ab
+      sha256: "222670e8b0340f8dd873b21e7a5fcc7fd1872402faa3b21848cd6d96366a3c88"
       url: "https://pub.dev"
     source: hosted
-    version: "1.11.1"
+    version: "1.12.0"
   meta:
     dependency: transitive
     description:
@@ -674,13 +609,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.0"
-  mighty_ble:
-    dependency: "direct main"
-    description:
-      path: "plugins/mighty_ble"
-      relative: true
-    source: path
-    version: "1.0.0"
   mime:
     dependency: transitive
     description:
@@ -737,6 +665,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.6.0"
+  open_blue_plus:
+    dependency: "direct main"
+    description:
+      name: open_blue_plus
+      sha256: "95d21bef2cfc202a2c9586476b085e6e5e786f7df6a55ebbea25585fdc728e1f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.0"
   package_config:
     dependency: transitive
     description:
@@ -861,10 +797,10 @@ packages:
     dependency: transitive
     description:
       name: permission_handler_platform_interface
-      sha256: ed86a61c190258fdd65de395ea0632822e3415c1faec38eae0c31b479c28a531
+      sha256: "5aee1ba1f56fc57a221e13ae3d8bf18084d56ecd6cc4d2db341799da8b26cd52"
       url: "https://pub.dev"
     source: hosted
-    version: "4.4.1"
+    version: "4.5.0"
   permission_handler_windows:
     dependency: transitive
     description:
@@ -877,10 +813,10 @@ packages:
     dependency: transitive
     description:
       name: petitparser
-      sha256: "2f1564aadb14215e478563b5406cb80729d022158c01dc50c96013c2f7eb4790"
+      sha256: ce394bdb96208c2afb9b94b0987fccea1a0653fe43193cd70d15fc2f63b1f830
       url: "https://pub.dev"
     source: hosted
-    version: "7.1.0"
+    version: "7.2.0"
   pigment:
     dependency: transitive
     description:
@@ -1153,10 +1089,10 @@ packages:
     dependency: transitive
     description:
       name: vector_math
-      sha256: fa49e1674cb84acb900141714e6c6e1f9ae099827c24d141430ff6819db4e1bc
+      sha256: "92b9910f66ed1057fd4da7b040ae7c74cafacf885bdc81be496928d5049b032d"
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.4"
+    version: "2.4.3"
   vm_service:
     dependency: transitive
     description:

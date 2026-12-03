@@ -126,7 +126,7 @@ abstract class BLEController {
   void stopScanning();
 
   Future<BLEConnection?> connectToDevice(BLEDevice device);
-  void disconnectDevice();
+  Future<void> disconnectDevice();
 
   StreamSubscription<List<int>> registerDataListener(
       Function(List<int>) listener);

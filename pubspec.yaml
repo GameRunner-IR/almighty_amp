@@ -66,15 +66,7 @@ dependencies:
   uuid: ^4.6.0
   marquee_text: ^2.5.0+1
 
-  flutter_blue_plus:
-    path: ./plugins/flutter_blue_plus/flutter_blue_plus
-
-  flutter_web_bluetooth: ^0.2.0
-  
-  mighty_ble:
-    path: ./plugins/mighty_ble
-
- # flutter_reactive_ble: ^5.0.3
+  open_blue_plus: 1.1.0
 
   flutter_midi_command:
     path: ./plugins/flutter_midi_command/flutter_midi_command-1.4.0
@@ -95,25 +87,6 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   # cupertino_icons: ^0.1.3
-
-# The federated FlutterBluePlus packages are vendored locally so the Windows
-# implementation can carry the deterministic GATT teardown patch. Override the
-# hosted platform implementations with those local copies; the nested
-# pubspec_overrides.yaml files only apply when each package is resolved as a
-# root package, not when it is consumed by this app.
-dependency_overrides:
-  flutter_blue_plus_platform_interface:
-    path: ./plugins/flutter_blue_plus/flutter_blue_plus_platform_interface
-  flutter_blue_plus_android:
-    path: ./plugins/flutter_blue_plus/flutter_blue_plus_android
-  flutter_blue_plus_darwin:
-    path: ./plugins/flutter_blue_plus/flutter_blue_plus_darwin
-  flutter_blue_plus_linux:
-    path: ./plugins/flutter_blue_plus/flutter_blue_plus_linux
-  flutter_blue_plus_web:
-    path: ./plugins/flutter_blue_plus/flutter_blue_plus_web
-  flutter_blue_plus_winrt:
-    path: ./plugins/flutter_blue_plus/flutter_blue_plus_winrt
 
 dev_dependencies:
   flutter_launcher_icons: ^0.11.0

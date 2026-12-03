@@ -43,7 +43,7 @@ class AndroidBlePermissionResult {
   Object? get diagnostic => status ?? error;
 }
 
-/// Runtime permissions needed by the Android FlutterBluePlus implementation.
+/// Runtime permissions needed by the Android BLE implementation.
 class AndroidBlePermissions {
   static const int android12Sdk = 31;
 

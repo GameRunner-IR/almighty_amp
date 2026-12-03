@@ -6,14 +6,11 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'ble_controllers/DummyBLEController.dart';
-import 'ble_controllers/FlutterBluePlusController.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../platform/android_ble_permissions.dart';
 import '../platform/platformUtils.dart';
 import 'ble_controllers/BLEController.dart';
-import 'ble_controllers/WebBleController.dart';
-import 'ble_controllers/WindowsBleController.dart';
+import 'ble_controllers/OpenBluePlusController.dart';
 
 typedef BluetoothErrorCallback = void Function(BleError, dynamic data);
 
@@ -63,22 +60,7 @@ class BLEMidiHandler {
   }
 
   BLEMidiHandler._() {
-    //bleController = DummyBLEController(forcedDevices);
-    //return;
-
-    if (PlatformUtils.isAndroid) {
-      bleController = FlutterBluePlusController(forcedDevices);
-    } else if (PlatformUtils.isIOS) {
-      bleController = FlutterBluePlusController(forcedDevices);
-    } else if (PlatformUtils.isWeb) {
-      bleController = WebBleController(forcedDevices);
-    } else if (PlatformUtils.isWindows) {
-      bleController = WindowsBleController(forcedDevices);
-    } else if (PlatformUtils.isLinux) {
-      bleController = DummyBLEController(forcedDevices);
-    } else {
-      bleController = DummyBLEController(forcedDevices);
-    }
+    bleController = OpenBluePlusController(forcedDevices);
   }
 
   Future<void> initBle(BluetoothErrorCallback onError) async {
@@ -171,13 +153,9 @@ class BLEMidiHandler {
 
   Future<void> disconnectDevice() async {
     if (!_granted) return;
-    final controller = bleController;
-    if (PlatformUtils.isWindows && controller is WindowsBleController) {
-      // The Windows controller waits for native GATT teardown to finish.
-      await controller.disconnectDevice();
-      return;
-    }
-    controller.disconnectDevice();
+    // The controller waits for the BLE backend to finish its teardown. This is
+    // especially important for Windows GATT cleanup at application shutdown.
+    await bleController.disconnectDevice();
   }
 
   StreamSubscription<List<int>> registerDataListener(

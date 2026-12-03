@@ -51,7 +51,7 @@ class _FakeBleController extends BLEController {
   @override
   Future<BLEConnection?> connectToDevice(BLEDevice device) async => null;
   @override
-  void disconnectDevice() {
+  Future<void> disconnectDevice() async {
     setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
   }
   @override

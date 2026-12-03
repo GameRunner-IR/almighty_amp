@@ -1,5 +1,7 @@
 # Almighty Amp 2.0 — Migration Notes
 
+> **Archived (2026-12-03):** superseded by the `open_blue_plus 1.1.0` BLE migration. FlutterBluePlus and `mighty_ble` references below describe earlier stages and are kept for history only.
+
 These notes record technical decisions, package version choices, API changes, audit evidence, and deviations from the original plan. They are updated after every completed phase.
 
 ---

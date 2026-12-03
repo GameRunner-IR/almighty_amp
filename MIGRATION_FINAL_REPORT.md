@@ -1,5 +1,7 @@
 # Almighty Amp v2 Modernization — Final Migration Report
 
+> **Archived (2026-12-03):** superseded by the `open_blue_plus 1.1.0` BLE migration. The FlutterBluePlus details below describe an earlier stage and are kept for history only.
+
 Prepared: 2026-11-30  
 Repository branch: `migration/v2-modernization`  
 Final HEAD at Phase K: `874d62bc3a91718e8fa58a9c017c5aeeb53f3412`  

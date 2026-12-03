@@ -1,5 +1,7 @@
 # Almighty Amp 2.0 — Migration Plan
 
+> **Archived (2026-12-03):** superseded by the `open_blue_plus 1.1.0` BLE migration. FlutterBluePlus references below describe earlier stages and are kept for history only.
+
 Status: **Phase 2 — Toolchain and Dependency Modernization complete. Original Phases 2 and 3 are merged; awaiting approval for Phase 3.**
 Baseline commit: `d3d7d79571c7f0ee89759c7889286e147d099364` (`master`, `disconnect before close - windows`).  
 Migration branch: `migration/v2-modernization`, created from the baseline commit. Small scoped commits are recorded in `MIGRATION_STATUS.md`.

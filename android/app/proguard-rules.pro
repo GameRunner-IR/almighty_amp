@@ -1,2 +1,2 @@
 -keep class androidx.lifecycle.** { *; }
--keep class com.jmx.flutter_blue_plus.** { *; }
+-keep class com.riccimobile.open_blue_plus.** { *; }

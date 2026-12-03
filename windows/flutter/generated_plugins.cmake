@@ -4,9 +4,9 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
-  flutter_blue_plus_winrt
   flutter_midi_command_windows
   just_audio_windows
+  open_blue_plus
   permission_handler_windows
   url_launcher_windows
   share_plus

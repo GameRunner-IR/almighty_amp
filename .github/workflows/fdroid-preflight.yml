@@ -1,0 +1,316 @@
+name: F-Droid preflight
+
+# Manual, non-publishing preflight. It validates the intended F-Droid metadata
+# with the official F-Droid tools, performs a real unsigned build of the
+# pinned release commit, and uploads diagnostics as workflow artifacts.
+#
+# It does NOT submit metadata, create merge requests, sign releases, tag,
+# publish, or deploy anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fdroiddata_ref:
+        description: "fdroiddata git ref/commit to test (official GitLab repository)"
+        required: false
+        default: "70bfd30a06bcad6802146e9513d0ef679d8ab5fa"
+      fdroidserver_ref:
+        description: "fdroidserver git ref/commit to use (official GitLab repository)"
+        required: false
+        default: "e9dcaa11bccec6c0376563055756f7d96eb45ce5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fdroid-preflight
+  cancel-in-progress: false
+
+env:
+  APP_ID: ir.gamerunner.almightyamp
+  APP_NAME: Almighty Amp
+  APP_VERSION: "2.1.0"
+  APP_VERSION_CODE: "70"
+  APP_COMMIT: 07d036b2b05a02c19700761d7863f1d959a21c78
+  APP_REPO: https://github.com/GameRunner-IR/almighty_amp.git
+  FDROID_IMAGE: registry.gitlab.com/fdroid/fdroidserver:buildserver
+  FDROIDDATA_URL: https://gitlab.com/fdroid/fdroiddata.git
+  FDROIDSERVER_URL: https://gitlab.com/fdroid/fdroidserver.git
+  GIT_TERMINAL_PROMPT: "0"
+
+jobs:
+  preflight:
+    name: Build v2.1.0 (versionCode 70) with official F-Droid tooling
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="${RUNNER_TEMP}/fdroid-preflight"
+          OUT="${WORK}/out"
+          rm -rf "$WORK"
+          mkdir -p "$OUT"
+          echo "WORK=${WORK}" >> "$GITHUB_ENV"
+          echo "OUT=${OUT}" >> "$GITHUB_ENV"
+          {
+            echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "runner: ${RUNNER_OS} ${RUNNER_ARCH}"
+            echo "ref: ${GITHUB_REF}"
+            echo "sha: ${GITHUB_SHA}"
+            echo "run: ${GITHUB_RUN_ID} attempt ${GITHUB_RUN_ATTEMPT}"
+            uname -a
+            nproc
+            free -h
+            df -h
+            docker --version
+            git --version
+          } | tee "$OUT/host-environment.txt"
+
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "before:"
+            df -h /
+            sudo du -sh /usr/local/lib/android /usr/share/dotnet /opt/ghc 2>/dev/null || true
+          } | tee "$OUT/disk-space.txt"
+          # The build runs entirely inside the F-Droid container, so the
+          # runner's own Android SDK and a few large toolchains are dead weight.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo apt-get clean
+          {
+            echo "after:"
+            df -h /
+          } | tee -a "$OUT/disk-space.txt"
+
+      - name: Verify intended v2.1.0 metadata fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="${GITHUB_WORKSPACE}/.github/fdroid/metadata/${APP_ID}.yml"
+          test -f "$fixture" || {
+            echo "::error::Missing metadata fixture: $fixture"
+            exit 1
+          }
+
+          # These assertions prevent the workflow from silently building a
+          # different app/version/commit than the intended v2.1.0 release.
+          grep -Fxq "Repo: ${APP_REPO}" "$fixture"
+          grep -Fq "versionName: ${APP_VERSION}" "$fixture"
+          grep -Fq "versionCode: ${APP_VERSION_CODE}" "$fixture"
+          grep -Fxq "    commit: ${APP_COMMIT}" "$fixture"
+          grep -Fxq "    output: build/app/outputs/flutter-apk/app-release.apk" "$fixture"
+
+          # The annotated tag must still peel to the commit pinned in metadata.
+          tag_lines="$(git ls-remote "$APP_REPO" \
+            "refs/tags/v${APP_VERSION}" "refs/tags/v${APP_VERSION}^{}")"
+          tag_commit="$(printf '%s\n' "$tag_lines" | awk '$2 ~ /\^\{\}$/ {print $1; exit}')"
+          if [ -z "$tag_commit" ]; then
+            tag_commit="$(printf '%s\n' "$tag_lines" | awk 'NF {print $1; exit}')"
+          fi
+          if [ "$tag_commit" != "$APP_COMMIT" ]; then
+            echo "::error::Tag v${APP_VERSION} resolves to '${tag_commit}', expected '${APP_COMMIT}'."
+            exit 1
+          fi
+
+          sha256sum "$fixture" | tee "$OUT/metadata-fixture.sha256"
+
+      - name: Pull official F-Droid buildserver image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$FDROID_IMAGE" 2>&1 | tee "$OUT/docker-pull.log"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$FDROID_IMAGE" \
+            | tee "$OUT/image-digest.txt"
+          docker run --rm --entrypoint /bin/bash "$FDROID_IMAGE" -c '
+            set -u
+            . /etc/profile
+            printf "ANDROID_HOME=%s\n" "${ANDROID_HOME:-}"
+            java -version 2>&1 | head -3
+            printf "sdkmanager=%s\n" "$(command -v sdkmanager || true)"
+            timeout 60 sdkmanager --version 2>&1 | head -3 || true
+            printf "%s\n" "installed platforms (tail):"
+            ls -1 "${ANDROID_HOME}/platforms" 2>/dev/null | tail -10 || true
+            printf "%s\n" "installed build-tools (tail):"
+            ls -1 "${ANDROID_HOME}/build-tools" 2>/dev/null | tail -10 || true
+          ' 2>&1 | tee "$OUT/image-environment.log"
+
+      - name: Prepare official fdroiddata and fdroidserver checkouts
+        shell: bash
+        env:
+          FDROIDDATA_REF: ${{ inputs.fdroiddata_ref }}
+          FDROIDSERVER_REF: ${{ inputs.fdroidserver_ref }}
+        run: |
+          set -euo pipefail
+          clone_at() {
+            local dir="$1"
+            local url="$2"
+            local ref="$3"
+            git init -q "$dir"
+            git -C "$dir" remote add origin "$url"
+            git -C "$dir" fetch --depth=1 origin "$ref"
+            git -C "$dir" checkout -q --detach FETCH_HEAD
+            git -C "$dir" rev-parse HEAD | tee "${OUT}/$(basename "$dir").commit.txt"
+          }
+          clone_at "${WORK}/fdroiddata" "$FDROIDDATA_URL" "$FDROIDDATA_REF"
+          clone_at "${WORK}/fdroidserver" "$FDROIDSERVER_URL" "$FDROIDSERVER_REF"
+
+      - name: Inject the exact intended metadata into the fdroiddata checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="${GITHUB_WORKSPACE}/.github/fdroid/metadata/${APP_ID}.yml"
+          upstream="${WORK}/fdroiddata/metadata/${APP_ID}.yml"
+
+          if [ -f "$upstream" ]; then
+            if cmp -s "$upstream" "$fixture"; then
+              echo "Upstream fdroiddata already contains byte-identical metadata for ${APP_ID}."
+            else
+              echo "::error::Upstream fdroiddata metadata differs from the pinned intended file."
+              diff -u "$upstream" "$fixture" || true
+              exit 1
+            fi
+          else
+            echo "Upstream fdroiddata does not contain ${APP_ID}; injecting the intended metadata file."
+            install -m 0644 "$fixture" "$upstream"
+          fi
+
+          changed="$(git -C "${WORK}/fdroiddata" status --porcelain | wc -l)"
+          if [ "$changed" -gt 1 ]; then
+            echo "::error::Unexpected extra changes in the fdroiddata checkout."
+            git -C "${WORK}/fdroiddata" status --short
+            exit 1
+          fi
+          git -C "${WORK}/fdroiddata" status --short | tee "${OUT}/fdroiddata-status.txt"
+          test -f "${WORK}/fdroiddata/config.yml"
+          test -f "${WORK}/fdroiddata/srclibs/flutter.yml"
+
+      - name: Run fdroid readmeta, lint, and build
+        shell: bash
+        run: |
+          # Run all three stages so a partial failure still yields useful logs;
+          # the step still fails if any stage failed.
+          set -uo pipefail
+          status=0
+
+          run_stage() {
+            local name="$1"
+            shift
+            echo "::group::fdroid ${name}"
+            set +e
+            docker run --rm \
+              --entrypoint /bin/bash \
+              --volume "${WORK}/fdroiddata:/build:z" \
+              --volume "${WORK}/fdroidserver:/home/vagrant/fdroidserver:z" \
+              --volume "${GITHUB_WORKSPACE}/.github/fdroid/run-in-container.sh:/preflight/run-in-container.sh:ro" \
+              "$FDROID_IMAGE" /preflight/run-in-container.sh "$@" \
+              2>&1 | tee "${OUT}/${name}.log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            echo "$rc" > "${OUT}/${name}.exit-code"
+            echo "fdroid ${name} exit code: ${rc}"
+            echo "::endgroup::"
+            if [ "$rc" -ne 0 ]; then
+              status=1
+            fi
+          }
+
+          run_stage readmeta readmeta
+          run_stage lint lint "$APP_ID"
+          run_stage build build --verbose --on-server --no-tarball "${APP_ID}:${APP_VERSION_CODE}"
+
+          if [ "$status" -ne 0 ]; then
+            echo "::error::One or more F-Droid preflight stages failed. See the diagnostics artifact."
+          fi
+          exit "$status"
+
+      - name: Collect artifacts and free disk
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="${WORK:-${RUNNER_TEMP}/fdroid-preflight}"
+          OUT="${OUT:-${WORK}/out}"
+          APK_OUT="${WORK}/apk"
+          mkdir -p "$OUT/logs" "$APK_OUT"
+
+          if [ -d "${WORK}/fdroiddata/logs" ]; then
+            cp -R "${WORK}/fdroiddata/logs/." "$OUT/logs/" || true
+          fi
+
+          if [ -d "${WORK}/fdroiddata/unsigned" ]; then
+            shopt -s nullglob
+            apks=("${WORK}"/fdroiddata/unsigned/*.apk)
+            if ((${#apks[@]})); then
+              cp "${apks[@]}" "$APK_OUT/"
+            fi
+          fi
+
+          if [ -f "${WORK}/fdroiddata/metadata/${APP_ID}.yml" ]; then
+            cp "${WORK}/fdroiddata/metadata/${APP_ID}.yml" "$OUT/metadata-as-built.yml"
+          fi
+
+          {
+            echo "app: ${APP_ID} ${APP_VERSION} (${APP_VERSION_CODE})"
+            echo "commit: ${APP_COMMIT}"
+            echo "fdroiddata: $(cat "${OUT}/fdroiddata.commit.txt" 2>/dev/null || echo unknown)"
+            echo "fdroidserver: $(cat "${OUT}/fdroidserver.commit.txt" 2>/dev/null || echo unknown)"
+            echo "image: $(cat "${OUT}/image-digest.txt" 2>/dev/null || echo unknown)"
+            echo
+            echo "stage exit codes:"
+            for f in "${OUT}"/*.exit-code; do
+              if [ -e "$f" ]; then
+                printf '  %s: %s\n' "$(basename "$f" .exit-code)" "$(cat "$f")"
+              fi
+            done
+            echo
+            echo "APKs:"
+            find "$APK_OUT" -maxdepth 1 -type f -name '*.apk' \
+              -printf '  %f %s bytes\n' 2>/dev/null || true
+          } | tee "$OUT/summary.txt"
+
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "## F-Droid preflight: ${APP_ID} ${APP_VERSION} (${APP_VERSION_CODE})"
+              echo
+              echo '```'
+              cat "$OUT/summary.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ -d "$APK_OUT" ]; then
+            (cd "$APK_OUT" && sha256sum ./*.apk > "$OUT/apk.sha256" 2>/dev/null) || true
+          fi
+
+          # The build tree contains a large Flutter SDK checkout. Keep only
+          # diagnostics and the APK, then return ownership to the runner user.
+          sudo rm -rf "${WORK}/fdroiddata/build" "${WORK}/fdroiddata/tmp" || true
+          sudo chown -R "$(id -u):$(id -g)" "$WORK" || true
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fdroid-preflight-diagnostics
+          path: ${{ runner.temp }}/fdroid-preflight/out
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload unsigned APK (artifact only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fdroid-preflight-v2.1.0-unsigned-apk
+          path: ${{ runner.temp }}/fdroid-preflight/apk/*.apk
+          if-no-files-found: warn
+          retention-days: 14

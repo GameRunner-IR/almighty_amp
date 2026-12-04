@@ -1,5 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ir.gamerunner.almightyamp"
     xmlns:tools="http://schemas.android.com/tools">
     <!-- FlutterActivity is an android.app.Application that
          calls FlutterMain.startInitialization(this); in its onCreate method.
@@ -8,35 +7,41 @@
          FlutterApplication and put your custom class here. -->
     
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
+    <!-- MIDI/USB MIDI is optional; core amp control uses BLE. The plugin declares
+         this feature as required, so override it for install filtering. -->
+    <uses-feature
+        android:name="android.software.midi"
+        android:required="false"
+        tools:replace="android:required" />
 
+    <!-- BLUETOOTH_SCAN/CONNECT exist only on Android 12+; the platform ignores
+         them on older versions, so no minSdkVersion attribute is needed. -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
-      android:minSdkVersion="31"
       android:usesPermissionFlags="neverForLocation" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"
-      android:minSdkVersion="31" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Required for BLE scanning on Android 11 and older. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+      android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" 
       android:maxSdkVersion="30"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"
-      android:minSdkVersion="33"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"
-      android:minSdkVersion="33"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/launcher_icon"
-        android:allowBackup="true">
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
-            android:usesCleartextTraffic="true"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <!-- Specifies an Android theme to apply to this Activity as soon as

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../bluetooth/devices/effects/Processor.dart';
+import '../../theme.dart';
+import '../neon.dart';
 
 class EffectChainButton extends StatelessWidget {
   final ProcessorInfo effectInfo;
@@ -26,7 +28,38 @@ class EffectChainButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color _color = enabled ? color : Theme.of(context).disabledColor;
+    Color _color = enabled ? color : AppColors.textDisabled;
+
+    // Only two visual states: an active processor is always fully lit (the
+    // former selected style), and a switched-off processor stays dormant even
+    // when it is the selected slot.
+    final BoxDecoration buttonDecoration = enabled
+        ? BoxDecoration(
+            borderRadius: const BorderRadius.all(Radius.circular(8)),
+            border: Border.all(color: AppColors.accent, width: 1.5),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                _color.withValues(alpha: 0.42),
+                AppColors.surfaceContainerHigh,
+              ],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _color.withValues(alpha: 0.60),
+                blurRadius: 16,
+                spreadRadius: 1,
+              ),
+              BoxShadow(
+                color: AppColors.accent.withValues(alpha: 0.45),
+                blurRadius: 16,
+                spreadRadius: 1,
+              ),
+            ],
+          )
+        : Neon.dormantBox(radius: 8);
+
     return ReorderableDragStartListener(
       index: index,
       child: AspectRatio(
@@ -50,19 +83,20 @@ class EffectChainButton extends StatelessWidget {
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 1),
                       padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                          color: selected
-                              ? _color
-                              : Theme.of(context).scaffoldBackgroundColor,
-                          border: Border.all(
-                            color: _color,
-                          ),
-                          borderRadius:
-                              const BorderRadius.all(Radius.circular(3))),
+                      decoration: buttonDecoration,
                       child: Icon(
                         effectInfo.icon,
                         //size: 30,
-                        color: selected ? Colors.black : _color,
+                        color: enabled
+                            ? AppColors.textPrimary
+                            : AppColors.textDisabled,
+                        shadows: enabled
+                            ? Neon.iconGlow(
+                                _color,
+                                alpha: 0.50,
+                                blur: 8,
+                              )
+                            : null,
                       ),
                     ),
                     ExcludeSemantics(
@@ -71,8 +105,8 @@ class EffectChainButton extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 10,
                             color: enabled
-                                ? null
-                                : Theme.of(context).textTheme.bodySmall!.color),
+                                ? AppColors.textPrimary
+                                : AppColors.textDisabled),
                       ),
                     ),
                   ],

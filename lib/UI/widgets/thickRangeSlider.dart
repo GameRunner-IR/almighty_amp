@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:tinycolor2/tinycolor2.dart';
 
+import '../theme.dart';
+import 'neon.dart';
+
 class SliderRangeValues {
   double start;
   double end;
@@ -29,6 +32,7 @@ class ThickRangeSlider extends StatefulWidget {
   final String Function(SliderRangeValues) labelFormatter;
   final int skipEmitting;
   final bool enabled;
+  final bool illuminated;
   final bool handleVerticalDrag;
   final double? maxHeight;
 
@@ -46,6 +50,7 @@ class ThickRangeSlider extends StatefulWidget {
       required this.labelFormatter,
       this.skipEmitting = 3,
       this.enabled = true,
+      this.illuminated = false,
       this.maxHeight})
       : super(key: key);
 
@@ -228,6 +233,51 @@ class _ThickRangeSliderState extends State<ThickRangeSlider> {
           SliderRangeValues positionValues = _lerp2(factor, 0, width);
           SliderRangeValues positionHandles = _lerp2(factor, 10, width - 10);
 
+          final BoxDecoration trackDecoration = widget.illuminated
+              ? Neon.sliderTrack(enabled: widget.enabled)
+              : BoxDecoration(
+                  color: widget.enabled
+                      ? AppColors.surfaceContainerHighest
+                      : AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(4),
+                );
+          final BoxDecoration fillDecoration = widget.illuminated
+              ? Neon.sliderFill(
+                  color: widget.activeColor,
+                  enabled: widget.enabled,
+                )
+              : BoxDecoration(
+                  color: widget.enabled
+                      ? TinyColor.fromColor(widget.activeColor)
+                          .darken(15)
+                          .color
+                      : AppColors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(4),
+                );
+          final BoxDecoration thumbDecoration = widget.illuminated
+              ? Neon.sliderThumb(
+                  color: widget.activeColor,
+                  enabled: widget.enabled,
+                  radius: BorderRadius.circular(5),
+                )
+              : BoxDecoration(
+                  color: widget.enabled
+                      ? widget.activeColor
+                      : AppColors.textDisabled,
+                  borderRadius: BorderRadius.circular(5),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                  boxShadow: widget.enabled
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          )
+                        ]
+                      : null,
+                );
+
           return GestureDetector(
             dragStartBehavior: DragStartBehavior.start,
             onDoubleTap: manualValueEnter,
@@ -244,15 +294,19 @@ class _ThickRangeSliderState extends State<ThickRangeSlider> {
                 alignment: Alignment.centerLeft,
                 children: [
                   Positioned(
+                    left: 0,
+                    right: 0,
+                    child: Container(
+                      height: height * 0.75,
+                      decoration: trackDecoration,
+                    ),
+                  ),
+                  Positioned(
                     left: positionValues.start,
                     right: width - positionValues.end,
                     child: Container(
                       height: height * 0.75,
-                      color: widget.enabled
-                          ? TinyColor.fromColor(widget.activeColor)
-                              .darken(15)
-                              .color
-                          : Colors.grey[800],
+                      decoration: fillDecoration,
                       //width: max(factor * width, 0),
                     ),
                   ),
@@ -261,19 +315,13 @@ class _ThickRangeSliderState extends State<ThickRangeSlider> {
                       width: 20,
                       height: height * 0.9,
                       child: Container(
-                          color: widget.enabled
-                              ? widget.activeColor
-                              : Colors.grey[700],
-                          width: 20)),
+                          decoration: thumbDecoration, width: 20)),
                   Positioned(
                       left: positionHandles.end - 10,
                       width: 20,
                       height: height * 0.9,
                       child: Container(
-                          color: widget.enabled
-                              ? widget.activeColor
-                              : Colors.grey[700],
-                          width: 20)),
+                          decoration: thumbDecoration, width: 20)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6.0),
                     child: Row(
@@ -283,21 +331,25 @@ class _ThickRangeSliderState extends State<ThickRangeSlider> {
                             widget.label,
                             style: TextStyle(
                                 color: widget.enabled
-                                    ? Colors.white
-                                    : Colors.grey[600],
+                                    ? AppColors.textPrimary
+                                    : AppColors.textDisabled,
                                 fontSize: 20),
                           ),
                           Text(
                             widget.labelFormatter(_lerp(factor)),
                             style: TextStyle(
                                 color: widget.enabled
-                                    ? Colors.white
-                                    : Colors.grey[600],
+                                    ? AppColors.textPrimary
+                                    : AppColors.textDisabled,
                                 fontSize: 20),
                           )
                         ]),
                   ),
-                  Center(child: Text(scale < 1 ? "x$scale" : ""))
+                  Center(
+                      child: Text(
+                    scale < 1 ? "x$scale" : "",
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ))
                 ],
               ),
             ),

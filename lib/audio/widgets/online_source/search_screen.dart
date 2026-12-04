@@ -8,6 +8,7 @@ import 'package:almighty_amp/UI/widgets/common/nestedWillPopScope.dart';
 import 'package:almighty_amp/audio/online_sources/onlineSource.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:almighty_amp/audio/online_sources/onlineTrack.dart';
+import 'package:almighty_amp/UI/theme.dart';
 
 class OnlineSearchScreen extends StatefulWidget {
   final OnlineSource source;
@@ -64,7 +65,7 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen> {
         selected.containsKey(index)
             ? Icons.check_circle
             : Icons.brightness_1_outlined,
-        color: selected.containsKey(index) ? null : Colors.grey[800],
+        color: selected.containsKey(index) ? null : AppColors.outline,
       );
     }
 
@@ -128,8 +129,8 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen> {
         appBar: AppBar(title: Text(widget.source.name)),
         body: ListTileTheme(
           minLeadingWidth: 0,
-          selectedTileColor: const Color.fromARGB(255, 9, 51, 116),
-          selectedColor: Colors.white,
+          selectedTileColor: AppColors.accent.withValues(alpha: 0.12),
+          selectedColor: AppColors.accent,
           child: Column(
             children: [
               TypeAheadField<String>(
@@ -185,7 +186,7 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen> {
                             },
                             onLongPress: () => multiselectHandler(index),
                             leading: ColoredBox(
-                              color: Colors.red,
+                              color: AppColors.error,
                               child: IconButton(
                                 icon: Icon(
                                   index == playedTrack
@@ -238,8 +239,8 @@ class _OnlineSearchScreenState extends State<OnlineSearchScreen> {
                   closeTrack();
                   Navigator.of(context).pop(sel);
                 },
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.onAccent,
                 shape: const StadiumBorder(),
                 child: const Icon(Icons.add),
               )

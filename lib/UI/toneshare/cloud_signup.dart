@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import '../../modules/cloud/cloudManager.dart';
+import '../theme.dart';
 import 'toneshare_main.dart';
 
 class SignUpForm extends StatefulWidget {
@@ -119,7 +120,7 @@ class _SignUpFormState extends State<SignUpForm> {
           const SizedBox(height: 16),
           Text(
             _errorMessage,
-            style: const TextStyle(color: Colors.red),
+            style: const TextStyle(color: AppColors.error),
           ),
           const SizedBox(height: 16),
           ElevatedButton(

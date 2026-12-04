@@ -5,6 +5,8 @@ import 'package:tinycolor2/tinycolor2.dart';
 import '/bluetooth/NuxDeviceControl.dart';
 import '/bluetooth/devices/NuxDevice.dart';
 import '/UI/toneshare/share_preset.dart';
+import '../../../theme.dart';
+import '../../neon.dart';
 import 'presets_popup_menus.dart';
 
 class PresetItem extends StatelessWidget {
@@ -120,14 +122,31 @@ class PresetItem extends StatelessWidget {
     if (ch < 0 || ch >= colors.length) {
       ch = colors.isNotEmpty ? ch % colors.length : 0;
     }
-    Color color = colors.isNotEmpty ? colors[ch] : Colors.grey;
+    Color color = colors.isNotEmpty ? colors[ch] : AppColors.textMuted;
 
     if (!enabled) color = TinyColor.fromColor(color).desaturate(90).color;
 
-    int alpha = selected && !simplified ? 105 : 0;
+    final bool lit = selected && !simplified;
 
-    return ColoredBox(
-      color: Color.fromARGB(alpha, 8, 102, 232),
+    return Container(
+      decoration: lit
+          ? BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.accent.withValues(alpha: 0.16),
+                  AppColors.accent.withValues(alpha: 0.03),
+                ],
+              ),
+              boxShadow: Neon.glow(AppColors.accent, alpha: 0.20, blur: 12),
+            )
+          : null,
+      foregroundDecoration: lit
+          ? const BoxDecoration(
+              border: Border(
+                left: BorderSide(color: AppColors.accent, width: 3),
+              ),
+            )
+          : null,
       child: ListTile(
           enabled: enabled,
           minLeadingWidth: 0,
@@ -136,7 +155,10 @@ class PresetItem extends StatelessWidget {
             margin: const EdgeInsets.only(left: 4),
             decoration: BoxDecoration(
                 border: Border.all(color: color, width: 1.5),
-                borderRadius: const BorderRadius.all(Radius.circular(5))),
+                borderRadius: const BorderRadius.all(Radius.circular(5)),
+                boxShadow: lit
+                    ? Neon.glow(color, alpha: 0.58, blur: 12)
+                    : null),
             width: 45,
             height: 45,
             child: Stack(
@@ -154,7 +176,7 @@ class PresetItem extends StatelessWidget {
                     transform: Matrix4.translationValues(22, -20, 0),
                     child: const Icon(
                       Icons.circle,
-                      color: Colors.blue,
+                      color: AppColors.accent,
                       size: 16,
                     ),
                   ),
@@ -163,7 +185,7 @@ class PresetItem extends StatelessWidget {
                     transform: Matrix4.translationValues(18, 15, 0),
                     child: const Icon(
                       Icons.warning,
-                      color: Colors.amber,
+                      color: AppColors.warning,
                       size: 20,
                     ),
                   )
@@ -171,8 +193,10 @@ class PresetItem extends StatelessWidget {
             ),
           ),
           title: Text(item["name"],
-              style:
-                  TextStyle(color: enabled ? Colors.white : Colors.grey[600])),
+              style: TextStyle(
+                  color: enabled
+                      ? AppColors.textPrimary
+                      : AppColors.textDisabled)),
           subtitle:
               PresetEffectPreview(device: dev, preset: item, enabled: enabled),
           trailing: _createPresetTrailingWidget(item, context),

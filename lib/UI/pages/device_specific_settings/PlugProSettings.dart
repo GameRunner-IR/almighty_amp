@@ -6,6 +6,7 @@ import 'package:almighty_amp/bluetooth/devices/NuxMightySpace.dart';
 import '../../../bluetooth/bleMidiHandler.dart';
 import '../../../bluetooth/devices/NuxDevice.dart';
 import '../../popups/alertDialogs.dart';
+import '../../theme.dart';
 import 'PlugProMicSettings.dart';
 import 'PlugProUsbSettings.dart';
 import 'eq/PlugProEQSettings.dart';
@@ -82,7 +83,7 @@ class _PlugProSettingsState extends State<PlugProSettings> {
                   title: "Reset device presets",
                   cancelButton: "Cancel",
                   confirmButton: "Reset",
-                  confirmColor: Colors.red,
+                  confirmColor: AppColors.error,
                   description: "Are you sure?", onConfirm: (val) {
                 if (val) widget.device.resetNuxPresets();
               });

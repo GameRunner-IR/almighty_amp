@@ -16,6 +16,7 @@ import '../../../bluetooth/devices/NuxDevice.dart';
 import '../../../platform/platformUtils.dart';
 import '../../theme.dart';
 import '../../utils.dart';
+import '../neon.dart';
 import 'effectSelector.dart';
 
 class ChannelSelector extends StatefulWidget {
@@ -115,6 +116,9 @@ class _ChannelSelectorState extends State<ChannelSelector> {
                   : Icons.circle_outlined,
               color: col,
               size: 32,
+              shadows: selected
+                  ? Neon.iconGlow(selColor, alpha: 0.95, blur: 16)
+                  : null,
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6.0),
@@ -133,10 +137,16 @@ class _ChannelSelectorState extends State<ChannelSelector> {
                   : Icons.circle_outlined,
               color: col,
               size: 32,
+              shadows: selected
+                  ? Neon.iconGlow(selColor, alpha: 0.95, blur: 16)
+                  : null,
             ),
             Text(
               channelName,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: selected ? AppColors.onAccent : null,
+              ),
             ),
           ],
         );
@@ -173,7 +183,11 @@ class _ChannelSelectorState extends State<ChannelSelector> {
           child: Semantics(
             selected: widget.device.selectedChannel == i,
             label: tooltip,
-            child: ExcludeSemantics(child: buttonBody),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              alignment: Alignment.center,
+              child: ExcludeSemantics(child: buttonBody),
+            ),
           ),
         ),
       );
@@ -212,7 +226,7 @@ class _ChannelSelectorState extends State<ChannelSelector> {
                   selected: selectedScene == i,
                   label: "Pro Scene ${i + 1}",
                   child: ExcludeSemantics(
-                    child: SizedBox(
+                    child: Container(
                       width: 46,
                       height: AppThemeConfig.toggleButtonHeight(false),
                       child: Stack(
@@ -226,10 +240,19 @@ class _ChannelSelectorState extends State<ChannelSelector> {
                                 ? activeColor
                                 : disabledColor,
                             size: 30,
+                            shadows: selectedScene == i
+                                ? Neon.iconGlow(activeColor,
+                                    alpha: 0.95, blur: 16)
+                                : null,
                           ),
                           Text(
                             "${i + 1}",
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: selectedScene == i
+                                  ? AppColors.onAccent
+                                  : null,
+                            ),
                           ),
                         ],
                       ),
@@ -324,11 +347,11 @@ class _ChannelSelectorState extends State<ChannelSelector> {
 
   void showQRError() {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        backgroundColor: Colors.red,
+        backgroundColor: AppColors.error,
         content: Text(
           "Error decoding QR code!",
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white, fontSize: 20),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 20),
         )));
   }
 
@@ -340,11 +363,12 @@ class _ChannelSelectorState extends State<ChannelSelector> {
 
     var message = QrUtils.QRMessages[report.error.index];
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        backgroundColor: success ? Colors.green : Colors.red,
+        backgroundColor: success ? AppColors.success : AppColors.error,
         content: Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 20),
+          style: const TextStyle(
+              color: AppColors.textPrimary, fontSize: 20),
         )));
 
     if (success && report.warnings.isNotEmpty) {
@@ -418,9 +442,9 @@ class _ChannelSelectorState extends State<ChannelSelector> {
           padding: const EdgeInsets.all(8),
           child: Container(
             decoration: BoxDecoration(
-                color: Colors.grey[800],
-                border: Border.all(color: Theme.of(context).disabledColor),
-                borderRadius: BorderRadius.circular(6)),
+                color: AppColors.surfaceContainerHigh,
+                border: Border.all(color: AppColors.outline),
+                borderRadius: BorderRadius.circular(10)),
             child: Row(
               mainAxisSize: MainAxisSize.max,
               children: [
@@ -447,7 +471,7 @@ class _ChannelSelectorState extends State<ChannelSelector> {
                 Expanded(
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 60),
-                    color: Colors.grey[900],
+                    color: AppColors.background,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -484,6 +508,11 @@ class _ChannelSelectorState extends State<ChannelSelector> {
                                 ? Icons.check_circle
                                 : Icons.circle_outlined,
                             size: 30,
+                            shadows: widget.device.getChannelActive(
+                                    widget.device.selectedChannel)
+                                ? Neon.iconGlow(AppColors.accent,
+                                    alpha: 0.88, blur: 12)
+                                : null,
                           ),
                           const Text("Active")
                         ],

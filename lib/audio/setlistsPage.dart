@@ -114,7 +114,7 @@ class _SetlistsState extends State<Setlists> {
             description: "Are you sure you want to delete ${item.name}?",
             cancelButton: "Cancel",
             confirmButton: "Delete",
-            confirmColor: Colors.red, onConfirm: (delete) {
+            confirmColor: AppColors.error, onConfirm: (delete) {
           if (delete) {
             TrackData().removeSetlist(item).then((value) => setState(() {}));
           }
@@ -150,7 +150,7 @@ class _SetlistsState extends State<Setlists> {
       return const Center(child: Text("Add some tracks first!"));
     }
     return ListTileTheme(
-      iconColor: Colors.white,
+      iconColor: AppColors.textPrimary,
       child: Stack(
         alignment: Alignment.bottomRight,
         children: [
@@ -169,7 +169,7 @@ class _SetlistsState extends State<Setlists> {
               Expanded(
                 child: Theme(
                   data: Theme.of(context).copyWith(
-                    canvasColor: Colors.grey[700],
+                    canvasColor: AppColors.surfaceContainerHigh,
                     //shadowColor: Colors.grey,
                   ),
                   child: ReorderableListView.builder(
@@ -199,7 +199,7 @@ class _SetlistsState extends State<Setlists> {
                                       height: 64,
                                       child: const Icon(
                                         Icons.drag_handle,
-                                        color: Colors.grey,
+                                        color: AppColors.textMuted,
                                         size: 24,
                                       ),
                                     ),
@@ -252,8 +252,8 @@ class _SetlistsState extends State<Setlists> {
           Padding(
             padding: const EdgeInsets.all(20.0),
             child: FloatingActionButton(
-              backgroundColor: Colors.blue,
-              foregroundColor: Colors.white,
+              backgroundColor: AppColors.accent,
+              foregroundColor: AppColors.onAccent,
               onPressed: () {
                 createSetlist();
               },

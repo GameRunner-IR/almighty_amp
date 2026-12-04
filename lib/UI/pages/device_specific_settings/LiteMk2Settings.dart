@@ -4,6 +4,7 @@ import 'package:almighty_amp/bluetooth/devices/NuxMightyPlugPro.dart';
 import '../../../bluetooth/bleMidiHandler.dart';
 import '../../../bluetooth/devices/NuxDevice.dart';
 import '../../popups/alertDialogs.dart';
+import '../../theme.dart';
 import 'PlugProUsbSettings.dart';
 
 class LiteMk2Settings extends StatefulWidget {
@@ -63,7 +64,7 @@ class _LiteMk2SettingsState extends State<LiteMk2Settings> {
                   title: "Reset device presets",
                   cancelButton: "Cancel",
                   confirmButton: "Reset",
-                  confirmColor: Colors.red,
+                  confirmColor: AppColors.error,
                   description: "Are you sure?", onConfirm: (val) {
                 if (val) widget.device.resetNuxPresets();
               });

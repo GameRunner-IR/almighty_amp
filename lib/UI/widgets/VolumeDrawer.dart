@@ -51,7 +51,7 @@ class BottomDrawer extends StatelessWidget {
                   ? Icons.keyboard_arrow_down
                   : Icons.keyboard_arrow_up,
               size: 24,
-              color: Colors.grey,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           AnimatedContainer(
@@ -81,7 +81,8 @@ class VolumeSlider extends StatelessWidget {
             ? ValueFormatters.percentage
             : device.decibelFormatter!;
         return ThickSlider(
-          activeColor: Colors.blue,
+          activeColor: Theme.of(context).colorScheme.primary,
+          illuminated: true,
           value: NuxDeviceControl.instance().masterVolume,
           skipEmitting: 3,
           label: label,

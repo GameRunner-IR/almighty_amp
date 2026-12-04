@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../mightierIcons.dart';
+import '../../../theme.dart';
 
 class BTAudioOptions extends StatelessWidget {
   final bool btInvertChannel;
@@ -17,9 +18,9 @@ class BTAudioOptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ToggleButtons(
-      fillColor: Colors.blue,
-      selectedBorderColor: Colors.blue,
-      color: Colors.grey,
+      fillColor: AppColors.accent,
+      selectedBorderColor: AppColors.accent,
+      color: AppColors.textMuted,
       isSelected: [btInvertChannel, btEQMute],
       onPressed: (index) {
         switch (index) {

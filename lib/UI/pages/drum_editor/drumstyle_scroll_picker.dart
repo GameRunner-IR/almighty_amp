@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../bluetooth/devices/NuxDevice.dart';
 import 'DrumStyleBottomSheet.dart';
 import 'drumEditor.dart';
+import '../../theme.dart';
 
 class DrumStyleScrollPicker extends StatelessWidget {
   static const _fontStyle = TextStyle(fontSize: 20);
@@ -46,7 +47,7 @@ class DrumStyleScrollPicker extends StatelessWidget {
         dense: smallControls,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(5),
-            side: const BorderSide(width: 1, color: Colors.white)),
+            side: const BorderSide(width: 1, color: AppColors.outline)),
         title: Text(
           layout == DrumEditorLayout.extendedToneControls
               ? _getComplexListStyle(drumStyles)

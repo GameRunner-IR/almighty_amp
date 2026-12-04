@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/UI/widgets/verticalThickSlider.dart';
 import 'package:tinycolor2/tinycolor2.dart';
 import '../../../../bluetooth/devices/effects/Processor.dart';
+import '../../../theme.dart';
 import '../../../utils.dart';
 
 class EqualizerEditor extends StatefulWidget {
@@ -37,7 +38,7 @@ class _EqualizerEditorState extends State<EqualizerEditor> {
       for (int i = 0; i < params.length; i++) {
         var param = params[i];
         Color color =
-            (i == 0 && params.length > 6) ? Colors.amber : Colors.blue;
+            (i == 0 && params.length > 6) ? AppColors.warning : AppColors.accent;
         if (!widget.enabled) {
           color = TinyColor.fromColor(color).desaturate(80).color;
         }
@@ -47,6 +48,7 @@ class _EqualizerEditorState extends State<EqualizerEditor> {
           width: _sliderWidth.toDouble(),
           activeColor: color,
           label: param.name,
+          illuminated: true,
           handleHorizontalDrag: false,
           labelFormatter: (double val) {
             return val.toStringAsFixed(1);

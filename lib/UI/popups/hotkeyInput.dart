@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/midi/ControllerConstants.dart';
 import 'package:almighty_amp/midi/MidiControllerManager.dart';
 import 'package:almighty_amp/midi/controllers/MidiController.dart';
+import '../theme.dart';
 
 class HotkeyInputDialog {
   late BuildContext _context;
@@ -107,7 +108,7 @@ class HotkeyInputDialog {
               IconButton(
                   icon: Icon(
                     Icons.adaptive.arrow_back,
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                   ),
                   onPressed: () => Navigator.of(context).pop()),
               const Text('Set hotkey'),

@@ -8,6 +8,7 @@ import '../../../bluetooth/NuxDeviceControl.dart';
 import '../../../bluetooth/devices/communication/plugProCommunication.dart';
 import '../../../bluetooth/devices/features/proUsbSettings.dart';
 import '../../widgets/common/modeControlRegular.dart';
+import '../../theme.dart';
 
 class RouteModel {
   final String name;
@@ -194,7 +195,7 @@ class _PlugProUsbSettingsState extends State<PlugProUsbSettings> {
               ),
               ThickSlider(
                 enabled: routeMode.dryWet,
-                activeColor: Colors.blue,
+                activeColor: AppColors.accent,
                 label: "Dry/Wet",
                 value: config.usbDryWet.toDouble(),
                 min: 0,
@@ -207,7 +208,7 @@ class _PlugProUsbSettingsState extends State<PlugProUsbSettings> {
                 onDragEnd: (value) => _setUsbDryWetValue(value, false),
               ),
               ThickSlider(
-                activeColor: Colors.blue,
+                activeColor: AppColors.accent,
                 label: "Recording Level",
                 value: config.recLevel.toDouble(),
                 min: 0,
@@ -220,7 +221,7 @@ class _PlugProUsbSettingsState extends State<PlugProUsbSettings> {
                 onDragEnd: (value) => _setUsbRecordingValue(value, false),
               ),
               ThickSlider(
-                activeColor: Colors.blue,
+                activeColor: AppColors.accent,
                 label: "Playback Level",
                 value: config.playbackLevel.toDouble(),
                 min: 0,

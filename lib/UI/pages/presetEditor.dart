@@ -12,6 +12,7 @@ import '../widgets/presets/channelSelector.dart';
 import '../../bluetooth/devices/NuxDevice.dart';
 import '../widgets/presets/trackEventsBlockInfo.dart';
 import '../widgets/rounded_icon_button.dart';
+import '../theme.dart';
 
 class PresetEditor extends StatefulWidget {
   const PresetEditor({super.key});
@@ -58,7 +59,7 @@ class _PresetEditorState extends State<PresetEditor> {
           title: "Save preset to device",
           cancelButton: "Cancel",
           confirmButton: "Save",
-          confirmColor: Colors.red,
+          confirmColor: AppColors.error,
           description: "Are you sure?", onConfirm: (val) {
         if (val) device.saveNuxPreset();
       });
@@ -96,7 +97,7 @@ class _PresetEditorState extends State<PresetEditor> {
             child: ButtonTheme(
               minWidth: 55,
               height: 45,
-              buttonColor: Colors.blue,
+              buttonColor: AppColors.accent,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -144,11 +145,11 @@ class _PresetEditorState extends State<PresetEditor> {
                           !NuxDeviceControl.instance().changes.canUndo
                         ],
                         selectedBorderColor: Colors.transparent,
-                        borderColor: Colors.blue,
+                        borderColor: AppColors.outline,
                         borderRadius: BorderRadius.circular(3),
-                        color: Colors.white,
-                        fillColor: Colors.blue,
-                        disabledColor: Colors.grey,
+                        color: AppColors.textSecondary,
+                        fillColor: AppColors.accent,
+                        disabledColor: AppColors.textDisabled,
                         onPressed:
                             NuxDeviceControl.instance().changes.canUndo ||
                                     NuxDeviceControl.instance().changes.canRedo

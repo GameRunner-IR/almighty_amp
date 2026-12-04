@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../widgets/presets/preset_list/presetList.dart';
+import '../theme.dart';
 
 class SelectPresetDialog {
   Widget buildDialog(BuildContext context, {required bool noneOption}) {
@@ -14,7 +15,7 @@ class SelectPresetDialog {
           IconButton(
               icon: Icon(
                 Icons.adaptive.arrow_back,
-                color: Colors.white,
+                color: AppColors.textPrimary,
               ),
               onPressed: () =>
                   Navigator.of(context, rootNavigator: true).pop()),

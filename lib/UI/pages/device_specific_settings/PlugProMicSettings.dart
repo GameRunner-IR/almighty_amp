@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/bluetooth/devices/NuxMightyPlugPro.dart';
 import '../../../bluetooth/NuxDeviceControl.dart';
 import '../../../bluetooth/devices/communication/plugProCommunication.dart';
+import '../../theme.dart';
 
 class PlugProMicSettings extends StatefulWidget {
   const PlugProMicSettings({Key? key}) : super(key: key);
@@ -31,7 +32,7 @@ class _PlugProMicSettingsState extends State<PlugProMicSettings> {
       ),
       body: ListTileTheme(
         minLeadingWidth: 0,
-        iconColor: Colors.white,
+        iconColor: AppColors.textPrimary,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -9,6 +9,7 @@ import 'package:almighty_amp/bluetooth/devices/communication/plugProCommunicatio
 import '../../../../bluetooth/NuxDeviceControl.dart';
 import '../../../../bluetooth/devices/effects/Processor.dart';
 import '../../../../bluetooth/devices/effects/plug_pro/EQ.dart';
+import '../../../../UI/theme.dart';
 import 'eq_group.dart';
 
 class PlugProEQSettings extends StatefulWidget {
@@ -132,7 +133,7 @@ class _PlugProEQSettingsState extends State<PlugProEQSettings> {
             }
             return ListTileTheme(
                 minLeadingWidth: 0,
-                iconColor: Colors.white,
+                iconColor: AppColors.textPrimary,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.center,

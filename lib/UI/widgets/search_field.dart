@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 class SearchField extends StatelessWidget {
   final TextEditingController textEditingController;
   final Function onCloseSearch;
@@ -16,8 +18,9 @@ class SearchField extends StatelessWidget {
       controller: textEditingController,
       autofocus: true,
       decoration: InputDecoration(
-        suffixIconColor: Colors.white,
-        focusColor: Colors.white,
+        filled: false,
+        suffixIconColor: AppColors.textSecondary,
+        focusColor: AppColors.accent,
         //focusedBorder: InputBorder.none,
         prefixIcon: const Icon(Icons.search),
         border: InputBorder.none,

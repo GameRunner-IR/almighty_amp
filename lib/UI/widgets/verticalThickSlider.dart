@@ -9,6 +9,9 @@ import 'package:almighty_amp/UI/popups/alertDialogs.dart';
 import 'package:almighty_amp/bluetooth/devices/effects/Processor.dart';
 import 'package:tinycolor2/tinycolor2.dart';
 
+import '../theme.dart';
+import 'neon.dart';
+
 class VerticalThickSlider extends StatefulWidget {
   final Color activeColor;
   final String label;
@@ -21,6 +24,7 @@ class VerticalThickSlider extends StatefulWidget {
   final String Function(double) labelFormatter;
   final int skipEmitting;
   final bool enabled;
+  final bool illuminated;
   final bool handleHorizontalDrag;
   final Parameter? parameter;
 
@@ -39,6 +43,7 @@ class VerticalThickSlider extends StatefulWidget {
       required this.labelFormatter,
       this.skipEmitting = 3,
       this.enabled = true,
+      this.illuminated = false,
       this.parameter})
       : super(key: key);
 
@@ -165,7 +170,7 @@ class _VerticalThickSliderState extends State<VerticalThickSlider> {
           return true;
         },
         validationErrorMessage: "Value not valid",
-        confirmColor: Colors.blue,
+        confirmColor: AppColors.accent,
         onConfirm: (value) {
           var val = double.parse(value);
 
@@ -210,11 +215,36 @@ class _VerticalThickSliderState extends State<VerticalThickSlider> {
             child: Stack(
               alignment: Alignment.bottomCenter,
               children: [
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: width * 0.5,
+                    decoration: widget.illuminated
+                        ? Neon.sliderTrack(enabled: widget.enabled)
+                        : BoxDecoration(
+                            color: widget.enabled
+                                ? AppColors.surfaceContainerHighest
+                                : AppColors.surfaceContainer,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                  ),
+                ),
                 Container(
                   height: max(factor * height, 0),
-                  color: widget.enabled
-                      ? TinyColor.fromColor(widget.activeColor).darken(15).color
-                      : Colors.grey[800],
+                  decoration: widget.illuminated
+                      ? Neon.sliderFill(
+                          color: widget.activeColor,
+                          enabled: widget.enabled,
+                        )
+                      : BoxDecoration(
+                          color: widget.enabled
+                              ? TinyColor.fromColor(widget.activeColor)
+                                  .darken(15)
+                                  .color
+                              : AppColors.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                   width: width * 0.5,
                 ),
                 Positioned(
@@ -222,9 +252,31 @@ class _VerticalThickSliderState extends State<VerticalThickSlider> {
                     height: 20,
                     width: width * 0.9,
                     child: Container(
-                        color: widget.enabled
-                            ? widget.activeColor
-                            : Colors.grey[700],
+                        decoration: widget.illuminated
+                            ? Neon.sliderThumb(
+                                color: widget.activeColor,
+                                enabled: widget.enabled,
+                                radius: BorderRadius.circular(5),
+                              )
+                            : BoxDecoration(
+                                color: widget.enabled
+                                    ? widget.activeColor
+                                    : AppColors.textDisabled,
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                    color:
+                                        Colors.white.withValues(alpha: 0.18)),
+                                boxShadow: widget.enabled
+                                    ? [
+                                        BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.45),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 1),
+                                        )
+                                      ]
+                                    : null,
+                              ),
                         height: 20)),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6.0),
@@ -235,21 +287,25 @@ class _VerticalThickSliderState extends State<VerticalThickSlider> {
                           widget.labelFormatter(_lerp(factor)),
                           style: TextStyle(
                               color: widget.enabled
-                                  ? Colors.white
-                                  : Colors.grey[600],
+                                  ? AppColors.textPrimary
+                                  : AppColors.textDisabled,
                               fontSize: 20),
                         ),
                         Text(
                           widget.label,
                           style: TextStyle(
                               color: widget.enabled
-                                  ? Colors.white
-                                  : Colors.grey[600],
+                                  ? AppColors.textPrimary
+                                  : AppColors.textDisabled,
                               fontSize: 20),
                         )
                       ]),
                 ),
-                Center(child: Text(scale < 1 ? "x$scale" : ""))
+                Center(
+                    child: Text(
+                  scale < 1 ? "x$scale" : "",
+                  style: const TextStyle(color: AppColors.textMuted),
+                ))
               ],
             ),
           ),

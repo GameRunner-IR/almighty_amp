@@ -16,6 +16,7 @@ import 'effectEditor.dart';
 import 'package:tinycolor2/tinycolor2.dart';
 import '../../../bluetooth/devices/effects/Processor.dart';
 import '../../../bluetooth/devices/presets/Preset.dart';
+import '../../theme.dart';
 import '../common/customPopupMenu.dart' as custom;
 
 class EffectSelector extends StatefulWidget {
@@ -132,7 +133,7 @@ class _EffectSelectorState extends State<EffectSelector> {
       if (effects[f].isSeparator == true) {
         _effectItems.add(custom.PopupMenuDivider(
           text: effects[f].category,
-          color: Colors.grey,
+          color: AppColors.textMuted,
         ));
       }
 
@@ -153,7 +154,7 @@ class _EffectSelectorState extends State<EffectSelector> {
     var effectSelectButton = Container(
       decoration: BoxDecoration(
           border: Border.all(
-            color: Colors.grey,
+            color: AppColors.outline,
             width: 1,
           ),
           borderRadius: BorderRadius.circular(8)),
@@ -279,9 +280,17 @@ class _EffectSelectorState extends State<EffectSelector> {
                         onChanged: (val) {
                           _setSlotEnabledState(_selectedSlot, val);
                         },
-                        activeColor: _effectColorBright,
-                        inactiveThumbColor: Colors.grey,
-                        inactiveTrackColor: Colors.grey[700],
+                        activeThumbColor: Colors.white,
+                        activeTrackColor:
+                            _effectColorBright.withValues(alpha: 0.78),
+                        inactiveThumbColor: AppColors.textMuted,
+                        inactiveTrackColor: AppColors.outline,
+                        trackOutlineColor: WidgetStateProperty.resolveWith(
+                          (states) => states
+                                  .contains(WidgetState.selected)
+                              ? _effectColorBright
+                              : AppColors.outline,
+                        ),
                       ),
                     ),
                 ],

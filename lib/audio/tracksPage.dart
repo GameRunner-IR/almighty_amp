@@ -117,7 +117,7 @@ class _TracksPageState extends State<TracksPage>
             description: "Are you sure you want to delete ${item.name}?",
             cancelButton: "Cancel",
             confirmButton: "Delete",
-            confirmColor: Colors.red, onConfirm: (delete) {
+            confirmColor: AppColors.error, onConfirm: (delete) {
           if (delete) {
             SetlistPlayerState.instance().onTrackRemoved(item.uuid);
             TrackData().removeTrack(item).then((value) => setState(() {}));
@@ -235,7 +235,7 @@ class _TracksPageState extends State<TracksPage>
           selected.containsKey(index)
               ? Icons.check_circle
               : Icons.brightness_1_outlined,
-          color: selected.containsKey(index) ? null : Colors.grey[800],
+          color: selected.containsKey(index) ? null : AppColors.outline,
         ),
       );
     }
@@ -262,7 +262,7 @@ class _TracksPageState extends State<TracksPage>
             "Are you sure you want to delete ${selected.length} items?",
         cancelButton: "Cancel",
         confirmButton: "Delete",
-        confirmColor: Colors.red, onConfirm: (delete) async {
+        confirmColor: AppColors.error, onConfirm: (delete) async {
       if (delete) {
         List<JamTrack> delTracks = [];
         for (int i = 0; i < selected.length; i++) {
@@ -459,8 +459,8 @@ class _TracksPageState extends State<TracksPage>
               SearchTextField(controller: searchCtrl),
             Expanded(
               child: ListTileTheme(
-                selectedTileColor: const Color.fromARGB(255, 9, 51, 116),
-                selectedColor: Colors.white,
+                selectedTileColor: AppColors.accent.withValues(alpha: 0.12),
+                selectedColor: AppColors.accent,
                 child: IndexedStack(
                   index: TrackData().tracks.isEmpty ? 0 : 1,
                   children: [
@@ -527,11 +527,11 @@ class _TracksPageState extends State<TracksPage>
                 },
 
                 // Floating Action button Icon color
-                iconColor: Colors.white,
+                iconColor: AppColors.onAccent,
 
                 // Flaoting Action button Icon
                 iconData: multiselectMode ? Icons.delete : Icons.add,
-                backGroundColor: Colors.blue,
+                backGroundColor: AppColors.accent,
               ),
       ),
     );
@@ -543,10 +543,11 @@ class _TracksPageState extends State<TracksPage>
       if (_showHiddenSources)
         Bubble(
             title: "Youtube",
-            iconColor: Colors.white,
-            bubbleColor: Colors.red,
+            iconColor: AppColors.onAccent,
+            bubbleColor: AppColors.error,
             icon: Icons.ondemand_video_outlined,
-            titleStyle: const TextStyle(fontSize: 16, color: Colors.white),
+            titleStyle:
+                const TextStyle(fontSize: 16, color: AppColors.onAccent),
             onPress: () {
               _animationController.reverse();
               addFromYoutubeSource(context);
@@ -554,10 +555,11 @@ class _TracksPageState extends State<TracksPage>
       if (_showHiddenSources)
         Bubble(
           title: "Online Source",
-          iconColor: Colors.white,
-          bubbleColor: Colors.blue,
+          iconColor: AppColors.onAccent,
+          bubbleColor: AppColors.accent,
           icon: Icons.cloud,
-          titleStyle: const TextStyle(fontSize: 16, color: Colors.white),
+          titleStyle:
+              const TextStyle(fontSize: 16, color: AppColors.onAccent),
           onPress: () {
             _animationController.reverse();
             addFromOnlineSource(context);
@@ -566,10 +568,11 @@ class _TracksPageState extends State<TracksPage>
       if (PlatformUtils.isAndroid || PlatformUtils.isIOS)
         Bubble(
           title: "Media Library",
-          iconColor: Colors.white,
-          bubbleColor: Colors.blue,
+          iconColor: AppColors.onAccent,
+          bubbleColor: AppColors.accent,
           icon: Icons.library_music,
-          titleStyle: const TextStyle(fontSize: 16, color: Colors.white),
+          titleStyle:
+              const TextStyle(fontSize: 16, color: AppColors.onAccent),
           onPress: () {
             _animationController.reverse();
             if (PlatformUtils.isIOS) {
@@ -582,10 +585,11 @@ class _TracksPageState extends State<TracksPage>
       //Floating action menu item
       Bubble(
         title: PlatformUtils.isWindows ? "Add Files" : "File Browser",
-        iconColor: Colors.white,
-        bubbleColor: Colors.blue,
+        iconColor: AppColors.onAccent,
+        bubbleColor: AppColors.accent,
         icon: Icons.folder,
-        titleStyle: const TextStyle(fontSize: 16, color: Colors.white),
+        titleStyle:
+            const TextStyle(fontSize: 16, color: AppColors.onAccent),
         onPress: () {
           _animationController.reverse();
           if (PlatformUtils.isAndroid || PlatformUtils.isWindows) {

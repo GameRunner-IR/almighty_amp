@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/scrollParent.dart';
 import '../../platform/presetsStorage.dart';
+import '../theme.dart';
 
 class ChangeCategoryDialog {
   static final _formKey = GlobalKey<FormState>();
@@ -51,7 +52,7 @@ class ChangeCategoryDialog {
                     Container(
                       height: height,
                       decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey[300]!),
+                        border: Border.all(color: AppColors.outline),
                       ),
                       child: ScrollParent(
                         controller: parentScroll,

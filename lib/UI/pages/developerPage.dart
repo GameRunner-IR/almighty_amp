@@ -5,6 +5,7 @@ import 'package:almighty_amp/bluetooth/NuxDeviceControl.dart';
 import 'package:almighty_amp/bluetooth/bleMidiHandler.dart';
 
 import '../../bluetooth/devices/NuxConstants.dart';
+import '../theme.dart';
 
 enum midiMessage { ccMessage, sysExMessage }
 
@@ -56,7 +57,7 @@ class _DeveloperPageState extends State<DeveloperPage> {
                 maxValue: 127,
                 value: data[0],
                 //hex: true,
-                textStyle: TextStyle(color: Colors.grey[600]),
+                textStyle: TextStyle(color: AppColors.textMuted),
                 itemWidth: 60,
                 zeroPad: false,
                 onChanged: (val) {
@@ -75,7 +76,7 @@ class _DeveloperPageState extends State<DeveloperPage> {
                 minValue: 0,
                 maxValue: 127,
                 value: data[1],
-                textStyle: TextStyle(color: Colors.grey[600]),
+                textStyle: TextStyle(color: AppColors.textMuted),
                 //hex: true,
                 itemWidth: 60,
                 zeroPad: false,
@@ -149,7 +150,7 @@ class _DeveloperPageState extends State<DeveloperPage> {
                 maxValue: 127,
                 value: data[2],
                 //hex: true,
-                textStyle: TextStyle(color: Colors.grey[600]),
+                textStyle: TextStyle(color: AppColors.textMuted),
                 itemWidth: 60,
                 zeroPad: false,
                 onChanged: (val) {
@@ -168,7 +169,7 @@ class _DeveloperPageState extends State<DeveloperPage> {
                 minValue: -1,
                 maxValue: 127,
                 value: data[3],
-                textStyle: TextStyle(color: Colors.grey[600]),
+                textStyle: TextStyle(color: AppColors.textMuted),
                 //hex: true,
                 itemWidth: 60,
                 zeroPad: false,

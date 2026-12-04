@@ -14,6 +14,7 @@ import '../../../bluetooth/NuxDeviceControl.dart';
 import '../../../bluetooth/devices/features/looper.dart';
 import '../../../modules/tempo_trainer.dart';
 import '../../widgets/thickSlider.dart';
+import '../../theme.dart';
 import 'looperPage.dart';
 
 enum DrumEditorLayout { standard, extendedToneControls }
@@ -77,8 +78,10 @@ class _DrumEditorState extends State<DrumEditor>
                   },
             padding: const EdgeInsets.only(left: 12, right: 4),
             iconSize: smallControls ? 44 : 56,
-            color: device.drumsEnabled ? Colors.orange : Colors.green,
-            icon: Icon(device.drumsEnabled ? Icons.stop : Icons.play_arrow))
+            color: device.drumsEnabled ? AppColors.warning : AppColors.success,
+            icon: Icon(
+              device.drumsEnabled ? Icons.stop : Icons.play_arrow,
+            ))
       ],
     );
   }
@@ -94,7 +97,8 @@ class _DrumEditorState extends State<DrumEditor>
                 }
                 NuxDeviceControl.instance().forceNotifyListeners();
               },
-        backgroundColor: device.drumsEnabled ? Colors.orange : Colors.green,
+        backgroundColor:
+            device.drumsEnabled ? AppColors.warning : AppColors.success,
         icon: device.drumsEnabled ? Icons.stop : Icons.play_arrow);
   }
 
@@ -154,7 +158,7 @@ class _DrumEditorState extends State<DrumEditor>
       min: 0,
       max: 100,
       maxHeight: small ? 40 : null,
-      activeColor: Colors.blue,
+      activeColor: AppColors.accent,
       label: "Drums Level",
       value: device.drumsVolume.toDouble(),
       labelFormatter: (val) => "${device.drumsVolume.round()} %",
@@ -180,7 +184,7 @@ class _DrumEditorState extends State<DrumEditor>
         max: device.drumsMaxTempo,
         maxHeight: small ? 40 : null,
         skipEmitting: 5,
-        activeColor: Colors.blue,
+        activeColor: AppColors.accent,
         label: "Tempo",
         value: device.drumsTempo,
         labelFormatter: (val) => "${device.drumsTempo.toStringAsFixed(1)} BPM",
@@ -203,7 +207,7 @@ class _DrumEditorState extends State<DrumEditor>
         max: 100,
         maxHeight: small ? 40 : null,
         skipEmitting: 5,
-        activeColor: Colors.blue,
+        activeColor: AppColors.accent,
         label: "Bass",
         value: dev.drumsBass,
         labelFormatter: (val) => "${dev.drumsBass.round()} %",
@@ -217,7 +221,7 @@ class _DrumEditorState extends State<DrumEditor>
         max: 100,
         maxHeight: small ? 40 : null,
         skipEmitting: 5,
-        activeColor: Colors.blue,
+        activeColor: AppColors.accent,
         label: "Middle",
         value: dev.drumsMiddle,
         labelFormatter: (val) => "${dev.drumsMiddle.round()} %",
@@ -231,7 +235,7 @@ class _DrumEditorState extends State<DrumEditor>
         max: 100,
         maxHeight: small ? 40 : null,
         skipEmitting: 5,
-        activeColor: Colors.blue,
+        activeColor: AppColors.accent,
         label: "Treble",
         value: dev.drumsTreble,
         labelFormatter: (val) => "${dev.drumsTreble.round()} %",
@@ -279,7 +283,7 @@ class _DrumEditorState extends State<DrumEditor>
         //padding: const EdgeInsets.all(16.0),
         children: [
           Card(
-            color: Colors.grey[850],
+            color: AppColors.surfaceContainer,
             child: Padding(
               padding: const EdgeInsets.all(8.0),
               child: Column(children: [
@@ -294,7 +298,7 @@ class _DrumEditorState extends State<DrumEditor>
               landscape: false,
               smallControls: smallControls),
           Card(
-            color: Colors.grey[850],
+            color: AppColors.surfaceContainer,
             child: Padding(
               padding: const EdgeInsets.all(8.0),
               child: Column(
@@ -332,7 +336,7 @@ class _DrumEditorState extends State<DrumEditor>
         Expanded(
             flex: 1,
             child: Card(
-              color: Colors.grey[850],
+              color: AppColors.surfaceContainer,
               child: Padding(
                 padding: const EdgeInsets.all(6.0),
                 child: Column(
@@ -350,7 +354,7 @@ class _DrumEditorState extends State<DrumEditor>
                           if (device is DrumsTone)
                             CircularButton(
                                 icon: Icons.equalizer,
-                                backgroundColor: Colors.blue,
+                                backgroundColor: AppColors.accent,
                                 onPressed: () {
                                   showModalBottomSheet(
                                       showDragHandle: true,
@@ -371,7 +375,7 @@ class _DrumEditorState extends State<DrumEditor>
         Expanded(
             flex: 1,
             child: Card(
-              color: Colors.grey[850],
+              color: AppColors.surfaceContainer,
               child: Padding(
                 padding: const EdgeInsets.all(6.0),
                 child: Column(

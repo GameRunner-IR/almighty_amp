@@ -17,6 +17,7 @@ import '/platform/fileSaver.dart';
 import '/platform/platformUtils.dart';
 import '/UI/popups/alertDialogs.dart';
 import '../trackEventsBlockInfo.dart';
+import '../../../theme.dart';
 import 'presetListMethods.dart';
 import 'presets_popup_menus.dart';
 
@@ -189,7 +190,7 @@ class _PresetListState extends State<PresetList>
             const Icon(
               Icons.keyboard_arrow_right,
               size: 30,
-              color: Colors.grey,
+              color: AppColors.textMuted,
             ),
             Expanded(child: Opacity(opacity: 0.4, child: item))
           ],
@@ -199,7 +200,7 @@ class _PresetListState extends State<PresetList>
       itemDragOffset: const Offset(30, 0),
       // listGhost is mandatory when using expansion tiles to prevent multiple widgets using the same globalkey
       listGhost: Container(
-        color: Colors.blue,
+        color: AppColors.accent,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: Center(
@@ -207,12 +208,12 @@ class _PresetListState extends State<PresetList>
               padding:
                   const EdgeInsets.symmetric(vertical: 8.0, horizontal: 100.0),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white),
+                border: Border.all(color: AppColors.onAccent),
                 borderRadius: BorderRadius.circular(7.0),
               ),
               child: const Icon(
                 Icons.add_box,
-                color: Colors.white,
+                color: AppColors.onAccent,
               ),
             ),
           ),
@@ -340,9 +341,9 @@ class _PresetListState extends State<PresetList>
     return DragAndDropListExpansion(
       canDrag: !widget.simplified,
       title: Text(category["name"]),
-      titleColor: Colors.grey[700],
-      titleColorExpanded: Colors.grey[600],
-      itemsBackgroundColor: Colors.grey[900]!,
+      titleColor: AppColors.textSecondary,
+      titleColorExpanded: AppColors.textPrimary,
+      itemsBackgroundColor: AppColors.background,
       trailing: widget.simplified
           ? null
           : PopupMenuButton(
@@ -376,7 +377,7 @@ class _PresetListState extends State<PresetList>
     return DragAndDropItem(
       canDrag: !widget.simplified,
       feedbackWidget: ListTile(
-        tileColor: const Color.fromARGB(127, 127, 127, 127),
+        tileColor: AppColors.surfaceContainerHigh.withValues(alpha: 0.85),
         title: Text(item["name"]),
       ),
       child: _presetWidget(item, hideNonApplicable),
@@ -390,11 +391,11 @@ class _PresetListState extends State<PresetList>
       setState(() {});
     } else {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          backgroundColor: Colors.deepOrange,
+          backgroundColor: AppColors.error,
           content: Text(
             "Destination category contains preset with the same name!",
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: 20),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 20),
           )));
     }
   }
@@ -433,7 +434,7 @@ class _PresetListState extends State<PresetList>
         description: "Are you sure you want to delete category $category?",
         cancelButton: "Cancel",
         confirmButton: "Delete",
-        confirmColor: Colors.red, onConfirm: (delete) {
+        confirmColor: AppColors.error, onConfirm: (delete) {
       if (delete) {
         PresetsStorage().deleteCategory(category).then((List<String> uuids) {
           TrackData().removeMultiplePresetsInstances(uuids);
@@ -477,11 +478,11 @@ class _PresetListState extends State<PresetList>
       }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          backgroundColor: Colors.deepOrange,
+          backgroundColor: AppColors.error,
           content: Text(
             "Cannot export empty category!",
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: 20),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 20),
           )));
     }
   }
@@ -503,11 +504,11 @@ class _PresetListState extends State<PresetList>
       String label =
           value == 1 ? "Imported 1 preset" : "Imported $value presets";
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          backgroundColor: Colors.green,
+          backgroundColor: AppColors.success,
           content: Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 20),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 20),
           )));
     }).catchError((error) {
       AlertDialogs.showInfoDialog(context,

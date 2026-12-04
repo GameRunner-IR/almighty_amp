@@ -14,6 +14,7 @@ import '../../bluetooth/devices/NuxDevice.dart';
 import '../../bluetooth/devices/features/tuner.dart';
 import '../../platform/simpleSharedPrefs.dart';
 import '../mightierIcons.dart';
+import '../theme.dart';
 import '../widgets/deviceList.dart';
 import 'DebugConsolePage.dart';
 import 'developerPage.dart';
@@ -88,7 +89,7 @@ class _SettingsState extends State<Settings> {
             ),
           ListTileTheme(
             minLeadingWidth: 0,
-            iconColor: Colors.white,
+            iconColor: AppColors.textPrimary,
             child: Column(
               children: [
                 SwitchListTile(
@@ -249,7 +250,9 @@ class _SettingsState extends State<Settings> {
                               padding: const EdgeInsets.all(8.0),
                               child: Container(
                                 decoration: BoxDecoration(
-                                    border: Border.all(color: Colors.grey)),
+                                    border:
+                                        Border.all(color: AppColors.outline),
+                                    borderRadius: BorderRadius.circular(12)),
                                 height: 150,
                                 child: DeviceList(),
                               ),
@@ -293,7 +296,7 @@ class _SettingsState extends State<Settings> {
             ListTile(
               title: const Text(
                 "Please, grant location permission",
-                style: TextStyle(color: Colors.orange),
+                style: TextStyle(color: AppColors.warning),
               ),
               onTap: () async {
                 AlertDialogs.showLocationPrompt(context, true, () async {

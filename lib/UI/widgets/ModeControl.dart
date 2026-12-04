@@ -3,6 +3,7 @@ import 'package:almighty_amp/bluetooth/devices/effects/Processor.dart';
 import 'package:tinycolor2/tinycolor2.dart';
 
 import '../../bluetooth/devices/value_formatters/SwitchFormatters.dart';
+import '../theme.dart';
 
 class ModeControl extends StatelessWidget {
   final bool enabled;
@@ -75,14 +76,15 @@ class ModeControl extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(horizontal: 5),
             dense: true,
             title: Text(getText(),
-                style: const TextStyle(color: Colors.white, fontSize: 20)),
+                style:
+                    const TextStyle(color: AppColors.textPrimary, fontSize: 20)),
             trailing: ToggleButtons(
               isSelected: active,
               fillColor: TinyColor.fromColor(color).darken(15).color,
               borderColor: color,
               selectedBorderColor: color,
               color: color,
-              selectedColor: Colors.white,
+              selectedColor: AppColors.textPrimary,
               onPressed: (int newIndex) {
                 var val = getElementValues()[newIndex];
                 onChanged?.call(val.toDouble());

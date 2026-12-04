@@ -7,6 +7,7 @@ import '../../bluetooth/devices/presets/Preset.dart';
 import '../widgets/scrollParent.dart';
 import '../../bluetooth/devices/NuxDevice.dart';
 import '../../platform/presetsStorage.dart';
+import '../theme.dart';
 import 'alertDialogs.dart';
 
 class SavePresetDialog {
@@ -64,7 +65,7 @@ class SavePresetDialog {
                     Container(
                       height: height,
                       decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey[300]!),
+                        border: Border.all(color: AppColors.outline),
                       ),
                       child: ScrollParent(
                         controller: parentScroll,
@@ -131,7 +132,7 @@ class SavePresetDialog {
                           description: "Overwrite existing preset?",
                           cancelButton: "Cancel",
                           confirmButton: "Overwrite",
-                          confirmColor: Colors.red, onConfirm: (overwrite) {
+                          confirmColor: AppColors.error, onConfirm: (overwrite) {
                         if (overwrite) {
                           try {
                             savePreset(context);

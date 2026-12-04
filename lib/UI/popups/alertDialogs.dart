@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../theme.dart';
+
 class AlertDialogs {
   static TextEditingController? nameCtrl;
 
@@ -205,7 +207,7 @@ class AlertDialogs {
               });
             },
             selected: selected == i,
-            activeColor: Theme.of(context).hintColor,
+            activeColor: AppColors.accent,
           ),
         );
       }
@@ -216,7 +218,7 @@ class AlertDialogs {
         content: SizedBox(
           width: double.maxFinite,
           child: ListTileTheme(
-            iconColor: Colors.white,
+            iconColor: AppColors.textPrimary,
             child: ListView(
               shrinkWrap: true,
               children: widgets,

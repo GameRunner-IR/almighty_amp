@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/audio/models/trackAutomation.dart';
 import 'package:almighty_amp/audio/models/waveform_data.dart';
 import 'package:almighty_amp/audio/widgets/waveform_painter.dart';
+import 'package:almighty_amp/UI/theme.dart';
 
 import '../automationController.dart';
 
@@ -191,10 +192,10 @@ class _PaintedWaveformState extends State<PaintedWaveform> {
                 shape: const CircleBorder(),
                 padding: const EdgeInsets.fromLTRB(24, 20, 24, 15),
                 backgroundColor: empty || widget.channelColors.isEmpty
-                    ? Colors.grey
+                    ? AppColors.textMuted
                     : widget.channelColors[
                         event.channel % widget.channelColors.length], // <-- Button color
-                foregroundColor: Colors.black, // <-- Splash color
+                foregroundColor: AppColors.background, // <-- Splash color
               ),
               child: Icon(widget.automation.selectedEvent == event
                   ? Icons.circle
@@ -229,7 +230,7 @@ class _PaintedWaveformState extends State<PaintedWaveform> {
       }
     }
     return ColoredBox(
-      color: Colors.grey[900]!,
+      color: AppColors.background,
       child: LayoutBuilder(
         builder: (context, BoxConstraints constraints) {
           // adjust the shape based on parent's orientation/shape
@@ -260,7 +261,7 @@ class _PaintedWaveformState extends State<PaintedWaveform> {
                       automation: widget.automation,
                       showType: widget.showType,
                       overallWaveform: true,
-                      color: const Color(0xff3994DB),
+                      color: AppColors.accent,
                     ),
                   ),
                 ),
@@ -285,7 +286,7 @@ class _PaintedWaveformState extends State<PaintedWaveform> {
                       overallWaveform: false,
                       automation: widget.automation,
                       showType: widget.showType,
-                      color: const Color(0xff3994DB),
+                      color: AppColors.accent,
                     ),
                   ),
                 ),
@@ -293,8 +294,8 @@ class _PaintedWaveformState extends State<PaintedWaveform> {
               //container for event handles
               Container(
                 decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    color: Colors.black),
+                    border: Border.all(color: AppColors.outline),
+                    color: AppColors.surface),
                 height: widget.dragHandlesheight,
                 child: Stack(
                   children: automationEventButtons,

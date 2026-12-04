@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/UI/widgets/thickSlider.dart';
 import 'package:almighty_amp/bluetooth/devices/NuxMightyPlugAir.dart';
 import '../../../bluetooth/NuxDeviceControl.dart';
+import '../../theme.dart';
 
 class RouteModel {
   final String name;
@@ -99,9 +100,9 @@ class _PlugAirUsbSettingsState extends State<PlugAirUsbSettings> {
                 ),
               ),
               ToggleButtons(
-                fillColor: Colors.blue,
-                selectedBorderColor: Colors.blue,
-                color: Colors.grey,
+                fillColor: AppColors.accent,
+                selectedBorderColor: AppColors.accent,
+                color: AppColors.textMuted,
                 isSelected: selected,
                 onPressed: (index) {
                   var mode = routes[index];
@@ -122,7 +123,7 @@ class _PlugAirUsbSettingsState extends State<PlugAirUsbSettings> {
                 child: Image.asset(routeMode.schemeAsset),
               ),
               ThickSlider(
-                activeColor: Colors.blue,
+                activeColor: AppColors.accent,
                 label: "Input Level",
                 value: device.config.inputVol.toDouble(),
                 min: 0,
@@ -135,7 +136,7 @@ class _PlugAirUsbSettingsState extends State<PlugAirUsbSettings> {
                 onDragEnd: (value) => _setUsbInputValue(value, false),
               ),
               ThickSlider(
-                activeColor: Colors.blue,
+                activeColor: AppColors.accent,
                 label: "Output Level",
                 value: device.config.outputVol.toDouble(),
                 min: 0,

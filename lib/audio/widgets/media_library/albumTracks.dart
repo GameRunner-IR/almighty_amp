@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:on_audio_query/on_audio_query.dart';
 import 'package:almighty_amp/UI/widgets/common/nestedWillPopScope.dart';
+import 'package:almighty_amp/UI/theme.dart';
 
 class AlbumTracks extends StatefulWidget {
   final String albumName;
@@ -56,7 +57,7 @@ class _AlbumTracksState extends State<AlbumTracks> {
         selected.containsKey(index)
             ? Icons.check_circle
             : Icons.brightness_1_outlined,
-        color: selected.containsKey(index) ? null : Colors.grey[800],
+        color: selected.containsKey(index) ? null : AppColors.outline,
       );
     }
 
@@ -91,8 +92,8 @@ class _AlbumTracksState extends State<AlbumTracks> {
               case ConnectionState.done:
                 songList = snapshot.data!;
                 return ListTileTheme(
-                  selectedTileColor: const Color.fromARGB(255, 9, 51, 116),
-                  selectedColor: Colors.white,
+                  selectedTileColor: AppColors.accent.withValues(alpha: 0.12),
+                  selectedColor: AppColors.accent,
                   child: ListView.builder(
                       itemCount: snapshot.data!.length,
                       itemBuilder: (BuildContext ctxt, int index) {
@@ -113,7 +114,7 @@ class _AlbumTracksState extends State<AlbumTracks> {
                               onLongPress: () => multiselectHandler(index),
                               title: Text(
                                 snapshot.data![index].title,
-                                style: const TextStyle(color: Colors.white),
+                                style: const TextStyle(color: AppColors.textPrimary),
                               ),
                               trailing: createTrailingWidget(context, index)),
                         );
@@ -135,8 +136,8 @@ class _AlbumTracksState extends State<AlbumTracks> {
                   }
                   Navigator.of(context).pop(sel);
                 },
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.onAccent,
                 shape: const StadiumBorder(),
                 child: const Icon(Icons.add),
               )

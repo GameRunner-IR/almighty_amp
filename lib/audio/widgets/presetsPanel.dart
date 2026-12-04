@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:almighty_amp/UI/popups/selectPreset.dart';
 import 'package:almighty_amp/audio/models/trackAutomation.dart';
+import 'package:almighty_amp/UI/theme.dart';
 import '../automationController.dart';
 
 class PresetsPanel extends StatelessWidget {
@@ -87,9 +88,9 @@ class PresetsPanel extends StatelessWidget {
           ),
           MaterialButton(
             color: automation.initialEvent.getPresetUuid() == ""
-                ? Colors.orange[700]
-                : Colors.blue,
-            textColor: Colors.white,
+                ? AppColors.warning
+                : AppColors.accent,
+            textColor: AppColors.onAccent,
             child: const Text("Edit Initial Parameters"),
             onPressed: () {
               onEditEvent(automation.initialEvent, true);

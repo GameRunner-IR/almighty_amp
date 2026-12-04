@@ -6,6 +6,7 @@ import 'package:almighty_amp/bluetooth/NuxDeviceControl.dart';
 import '../../../modules/tempo_trainer.dart';
 import '../../widgets/thickRangeSlider.dart';
 import '../../widgets/thickSlider.dart';
+import '../../theme.dart';
 
 class TempoTrainerSheet extends StatefulWidget {
   final bool smallControls;
@@ -76,7 +77,7 @@ class _TempoTrainerSheetState extends State<TempoTrainerSheet>
                   strokeWidth: 10,
                   //backgroundColor: Colors.grey[300],
                   valueColor: const AlwaysStoppedAnimation<Color>(
-                    Colors.green,
+                    AppColors.success,
                   ),
                 );
               },
@@ -94,7 +95,7 @@ class _TempoTrainerSheetState extends State<TempoTrainerSheet>
                   },
             style: ElevatedButton.styleFrom(
               backgroundColor:
-                  _tempoTrainer.enable ? Colors.orange : Colors.green,
+                  _tempoTrainer.enable ? AppColors.warning : AppColors.success,
               shape: const CircleBorder(),
               padding: EdgeInsets.all(small ? 14 : 20),
             ),
@@ -114,7 +115,7 @@ class _TempoTrainerSheetState extends State<TempoTrainerSheet>
           min: device.drumsMinTempo,
           max: device.drumsMaxTempo,
           enabled: widget.enabled,
-          activeColor: Colors.blue,
+          activeColor: AppColors.accent,
           values: _tempoTrainer.tempoRange,
           onChanged: (range, skip) {
             _tempoTrainer.tempoRange = range;
@@ -159,7 +160,7 @@ class _TempoTrainerSheetState extends State<TempoTrainerSheet>
           max: 100,
           enabled: widget.enabled,
           maxHeight: widget.smallControls ? 40 : null,
-          activeColor: Colors.blue,
+          activeColor: AppColors.accent,
           label: "Increase every",
           labelFormatter: (val) {
             return "${val.round()} ${_tempoTrainer.changeMode == TempoChangeMode.beat ? "beats" : "seconds"}";
@@ -177,7 +178,7 @@ class _TempoTrainerSheetState extends State<TempoTrainerSheet>
           max: 20,
           enabled: widget.enabled,
           maxHeight: widget.smallControls ? 40 : null,
-          activeColor: Colors.blue,
+          activeColor: AppColors.accent,
           label: "Increase by",
           labelFormatter: (val) {
             return "${val.round()} bpm";
@@ -201,7 +202,9 @@ class _TempoTrainerSheetState extends State<TempoTrainerSheet>
               child: Text(
                 _tempoTrainer.enable ? "${device.drumsTempo.round()} bpm" : "",
                 style: DrumEditor.fontStyle.copyWith(
-                    color: widget.enabled ? Colors.white : Colors.grey[600]),
+                    color: widget.enabled
+                        ? AppColors.textPrimary
+                        : AppColors.textDisabled),
               ),
             ),
           )

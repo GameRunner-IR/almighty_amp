@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/bluetooth/devices/effects/Processor.dart';
 
 import '../../bluetooth/devices/effects/MidiControllerHandles.dart';
+import '../theme.dart';
 
 class MidiControlInfoDialog {
   Widget buildDialog(BuildContext context,
@@ -18,7 +19,7 @@ class MidiControlInfoDialog {
           IconButton(
               icon: Icon(
                 Icons.adaptive.arrow_back,
-                color: Colors.white,
+                color: AppColors.textPrimary,
               ),
               onPressed: () => Navigator.of(context).pop()),
           const Text('Control Info'),
@@ -28,7 +29,7 @@ class MidiControlInfoDialog {
         height: 400,
         width: 300,
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey[300]!),
+          border: Border.all(color: AppColors.outline),
         ),
         child: ListView.builder(
           itemBuilder: (context, index) {

@@ -6,6 +6,7 @@ import '../../../../bluetooth/NuxDeviceControl.dart';
 import '../../../../platform/presetsStorage.dart';
 import '../../../popups/alertDialogs.dart';
 import '../../../popups/changeCategory.dart';
+import '../../../theme.dart';
 import 'presetItem.dart';
 import 'presetListMethods.dart';
 import 'presets_popup_menus.dart';
@@ -92,7 +93,7 @@ class _PresetWidgetState extends State<PresetWidget> {
         description: description,
         cancelButton: "Cancel",
         confirmButton: "Delete",
-        confirmColor: Colors.red, onConfirm: (delete) {
+        confirmColor: AppColors.error, onConfirm: (delete) {
       if (delete) {
         String uuid = preset["uuid"] ?? "";
         TrackData().removePresetInstances(uuid);
@@ -114,7 +115,7 @@ class _PresetWidgetState extends State<PresetWidget> {
           validation: (newName) {
             return !PresetsStorage().presetExists(newName, category["name"]);
           },
-          confirmColor: Theme.of(context).hintColor,
+          confirmColor: AppColors.accent,
           onConfirm: (newName) {
             PresetsStorage()
                 .renamePreset(preset, newName)
@@ -140,7 +141,7 @@ class _PresetWidgetState extends State<PresetWidget> {
           confirmButton: "Change",
           cancelButton: "Cancel",
           title: "Select Channel",
-          confirmColor: Theme.of(context).hintColor,
+          confirmColor: AppColors.accent,
           options: channelList,
           value: nuxChannel, onConfirm: (changed, newValue) {
         if (changed) {
@@ -173,7 +174,7 @@ class _PresetWidgetState extends State<PresetWidget> {
       var categoryDialog = ChangeCategoryDialog(
           category: category["name"],
           name: preset["name"],
-          confirmColor: Theme.of(context).hintColor,
+          confirmColor: AppColors.accent,
           onCategoryChange: (newCategory) {
             setState(() {
               PresetsStorage().changePresetCategory(

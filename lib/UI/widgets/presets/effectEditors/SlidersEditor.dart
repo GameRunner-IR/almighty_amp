@@ -11,6 +11,7 @@ import '../../../../utilities/DelayTapTimer.dart';
 import '../../../../bluetooth/devices/value_formatters/TempoFormatter.dart';
 import '../../../../bluetooth/devices/value_formatters/ValueFormatter.dart';
 import '../../../popups/alertDialogs.dart';
+import '../../../theme.dart';
 import '../../../utils.dart';
 import '../../ModeControl.dart';
 import '../../thickSlider.dart';
@@ -36,6 +37,7 @@ class _SlidersEditorState extends State<SlidersEditor> {
       min: param.formatter.min.toDouble(),
       max: param.formatter.max.toDouble(),
       label: param.name,
+      illuminated: true,
       labelFormatter: (val) => param.label,
       activeColor: enabled
           ? widget.preset.effectColor(widget.slot)
@@ -108,7 +110,7 @@ class _SlidersEditorState extends State<SlidersEditor> {
           });
         }
       },
-      elevation: 2.0,
+      elevation: 0,
       fillColor: enabled
           ? TinyColor.fromColor(widget.preset.effectColor(widget.slot))
               .darken(15)
@@ -123,7 +125,7 @@ class _SlidersEditorState extends State<SlidersEditor> {
         padding: EdgeInsets.all(10.0),
         child: Text(
           "Tap",
-          style: TextStyle(color: Colors.white, fontSize: 20),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 20),
         ),
       ),
     );
@@ -169,13 +171,13 @@ class _SlidersEditorState extends State<SlidersEditor> {
             child: Center(
               child: RichText(
                   text: const TextSpan(
-                style: TextStyle(fontSize: 18, color: Colors.white),
+                style: TextStyle(fontSize: 18, color: AppColors.textPrimary),
                 children: [
                   TextSpan(text: "Use "),
                   TextSpan(
                     text: "NUX IR Patcher",
                     style: TextStyle(
-                        color: Colors.lightBlue,
+                        color: AppColors.accent,
                         decoration: TextDecoration.underline),
                   ),
                   TextSpan(text: " to import custom IRs")

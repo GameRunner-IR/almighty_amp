@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../bluetooth/devices/NuxDevice.dart';
 import '../../../../bluetooth/devices/effects/Processor.dart';
+import '../../../theme.dart';
+import '../../neon.dart';
 
 class PresetEffectPreview extends StatelessWidget {
   final Map<String, dynamic> preset;
@@ -8,9 +10,9 @@ class PresetEffectPreview extends StatelessWidget {
   final bool enabled;
 
   static const TextStyle _ampActive =
-      TextStyle(color: Color.fromARGB(255, 158, 158, 158), fontSize: 14);
+      TextStyle(color: AppColors.textSecondary, fontSize: 14);
   static const TextStyle _ampInactive =
-      TextStyle(color: Color.fromARGB(255, 90, 90, 90), fontSize: 14);
+      TextStyle(color: AppColors.textDisabled, fontSize: 14);
   const PresetEffectPreview(
       {super.key,
       required this.preset,
@@ -48,8 +50,11 @@ class PresetEffectPreview extends StatelessWidget {
           bool fxEnabled = preset[pi.keyName]["enabled"];
           widgets.add(Icon(
             pi.icon,
-            color: fxEnabled ? color : Colors.grey,
+            color: fxEnabled ? color : AppColors.textDisabled,
             size: 16,
+            shadows: fxEnabled
+                ? Neon.iconShadows(color, alpha: 0.52, blur: 6)
+                : null,
           ));
         }
       }

@@ -10,6 +10,9 @@ import 'package:almighty_amp/UI/popups/alertDialogs.dart';
 import 'package:almighty_amp/bluetooth/devices/effects/Processor.dart';
 import 'package:tinycolor2/tinycolor2.dart';
 
+import '../theme.dart';
+import 'neon.dart';
+
 class ThickSlider extends StatefulWidget {
   final Color activeColor;
   final String label;
@@ -21,6 +24,7 @@ class ThickSlider extends StatefulWidget {
   final String Function(double) labelFormatter;
   final int skipEmitting;
   final bool enabled;
+  final bool illuminated;
   final bool handleVerticalDrag;
   final Parameter? parameter;
   final double? maxHeight;
@@ -41,6 +45,7 @@ class ThickSlider extends StatefulWidget {
       required this.labelFormatter,
       this.skipEmitting = 3,
       this.enabled = true,
+      this.illuminated = false,
       this.parameter,
       this.maxHeight})
       : super(key: key);
@@ -246,23 +251,68 @@ class _ThickSliderState extends State<ThickSlider> {
               child: Stack(
                 alignment: Alignment.centerLeft,
                 children: [
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    child: Container(
+                      height: height * 0.75,
+                      decoration: widget.illuminated
+                          ? Neon.sliderTrack(enabled: widget.enabled)
+                          : BoxDecoration(
+                              color: widget.enabled
+                                  ? AppColors.surfaceContainerHighest
+                                  : AppColors.surfaceContainer,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                    ),
+                  ),
                   Container(
                     height: height * 0.75,
-                    color: widget.enabled
-                        ? TinyColor.fromColor(widget.activeColor)
-                            .darken(15)
-                            .color
-                        : Colors.grey[800],
                     width: max(factor * width, 0),
+                    decoration: widget.illuminated
+                        ? Neon.sliderFill(
+                            color: widget.activeColor,
+                            enabled: widget.enabled,
+                          )
+                        : BoxDecoration(
+                            color: widget.enabled
+                                ? TinyColor.fromColor(widget.activeColor)
+                                    .darken(15)
+                                    .color
+                                : AppColors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                   ),
                   Positioned(
                       left: _lerpSnap2(factor, 10, width - 10) - 10,
                       width: 20,
                       height: height * 0.9,
                       child: Container(
-                          color: widget.enabled
-                              ? widget.activeColor
-                              : Colors.grey[700],
+                          decoration: widget.illuminated
+                              ? Neon.sliderThumb(
+                                  color: widget.activeColor,
+                                  enabled: widget.enabled,
+                                  radius: BorderRadius.circular(5),
+                                )
+                              : BoxDecoration(
+                                  color: widget.enabled
+                                      ? widget.activeColor
+                                      : AppColors.textDisabled,
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                      color: Colors.white
+                                          .withValues(alpha: 0.18)),
+                                  boxShadow: widget.enabled
+                                      ? [
+                                          BoxShadow(
+                                            color: Colors.black
+                                                .withValues(alpha: 0.45),
+                                            blurRadius: 4,
+                                            offset: const Offset(0, 1),
+                                          )
+                                        ]
+                                      : null,
+                                ),
                           width: 20)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6.0),
@@ -273,21 +323,25 @@ class _ThickSliderState extends State<ThickSlider> {
                             widget.label,
                             style: TextStyle(
                                 color: widget.enabled
-                                    ? Colors.white
-                                    : Colors.grey[600],
+                                    ? AppColors.textPrimary
+                                    : AppColors.textDisabled,
                                 fontSize: 20),
                           ),
                           Text(
                             widget.labelFormatter(_lerpSnap(factor)),
                             style: TextStyle(
                                 color: widget.enabled
-                                    ? Colors.white
-                                    : Colors.grey[600],
+                                    ? AppColors.textPrimary
+                                    : AppColors.textDisabled,
                                 fontSize: 20),
                           )
                         ]),
                   ),
-                  Center(child: Text(scale < 1 ? "x$scale" : ""))
+                  Center(
+                      child: Text(
+                    scale < 1 ? "x$scale" : "",
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ))
                 ],
               ),
             ),

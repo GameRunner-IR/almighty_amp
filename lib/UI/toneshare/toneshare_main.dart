@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../modules/cloud/cloudManager.dart';
+import '../theme.dart';
 import 'cloud_authentication.dart';
 import 'toneshare_home.dart';
 
@@ -17,8 +18,7 @@ class ToneShare extends StatefulWidget {
       builder: (BuildContext context) {
         return const SimpleDialog(
           elevation: 0.0,
-          backgroundColor:
-              Colors.black45, // can change this to your prefered color
+          backgroundColor: AppColors.surfaceContainerHigh,
           children: <Widget>[
             Center(
               child: CircularProgressIndicator.adaptive(),

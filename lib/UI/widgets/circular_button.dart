@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 
 class CircularButton extends StatelessWidget {
   final IconData icon;
@@ -22,7 +23,11 @@ class CircularButton extends StatelessWidget {
         shape: const CircleBorder(),
         padding: EdgeInsets.all(iconPadding),
         backgroundColor: backgroundColor,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.textPrimary,
+        disabledBackgroundColor: AppColors.surfaceContainerHigh,
+        disabledForegroundColor: AppColors.textDisabled,
+        elevation: 0,
+        side: const BorderSide(color: AppColors.outline),
       ),
       child: Icon(
         icon,

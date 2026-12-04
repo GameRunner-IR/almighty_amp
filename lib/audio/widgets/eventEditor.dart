@@ -4,6 +4,7 @@ import 'package:almighty_amp/UI/widgets/thickSlider.dart';
 import 'package:almighty_amp/bluetooth/NuxDeviceControl.dart';
 import 'package:almighty_amp/bluetooth/devices/presets/preset_constants.dart';
 import 'package:almighty_amp/platform/presetsStorage.dart';
+import 'package:almighty_amp/UI/theme.dart';
 import '../models/trackAutomation.dart';
 
 class EventEditor {
@@ -19,7 +20,7 @@ class EventEditor {
     const colors = PresetConstants.channelColorsPlug;
     final colorIndex = colors.isEmpty ? 0 : event.channel % colors.length;
     Color color =
-        preset != null && colors.isNotEmpty ? colors[colorIndex] : Colors.white;
+        preset != null && colors.isNotEmpty ? colors[colorIndex] : AppColors.textPrimary;
     String category = preset != null
         ? PresetsStorage().findCategoryOfPreset(preset)!["name"]
         : "";
@@ -71,23 +72,23 @@ class EventEditor {
                   IconButton(
                       icon: Icon(
                         Icons.adaptive.arrow_back,
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                       ),
                       onPressed: () => Navigator.of(context).pop()),
                   const Text("Edit Event",
-                      style: TextStyle(color: Colors.white)),
+                      style: TextStyle(color: AppColors.textPrimary)),
                 ],
               ),
               contentPadding: const EdgeInsets.only(
                   left: 10, right: 10, bottom: 20, top: 30),
               content: ListTileTheme(
-                iconColor: Colors.white,
+                iconColor: AppColors.textPrimary,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text("Preset",
                         style: TextStyle(
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                             fontSize: 16,
                             fontWeight: FontWeight.bold)),
                     ...createPresetTiles(context, preset, setState),
@@ -110,7 +111,8 @@ class EventEditor {
                           width: 1,
                           child: ThickSlider(
                             enabled: event.cabinetLevelOverrideEnable,
-                            activeColor: Colors.blue,
+                            activeColor: AppColors.accent,
+                            illuminated: true,
                             min: device.decibelFormatter?.min.toDouble() ?? -6,
                             max: device.decibelFormatter?.max.toDouble() ?? 6,
                             value: event.cabinetLevelOverride,

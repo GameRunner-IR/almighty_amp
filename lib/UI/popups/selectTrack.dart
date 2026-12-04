@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/audio/models/jamTrack.dart';
 import 'package:almighty_amp/audio/trackdata/trackData.dart';
 import 'package:almighty_amp/audio/tracksPage.dart';
+import '../theme.dart';
 
 class SelectTrackDialog {
   bool _multiselect = false;
@@ -20,7 +21,7 @@ class SelectTrackDialog {
             IconButton(
                 icon: Icon(
                   Icons.adaptive.arrow_back,
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                 ),
                 onPressed: () => Navigator.of(context).pop()),
             Expanded(

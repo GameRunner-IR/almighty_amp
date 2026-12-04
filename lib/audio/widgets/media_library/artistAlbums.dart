@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:on_audio_query/on_audio_query.dart';
+import 'package:almighty_amp/UI/theme.dart';
 
 import 'albumTracks.dart';
 
@@ -53,7 +54,7 @@ class ArtistAlbums extends StatelessWidget {
                           },
                           title: Text(
                             snapshot.data![index]["album"],
-                            style: const TextStyle(color: Colors.white),
+                            style: const TextStyle(color: AppColors.textPrimary),
                           ),
                           trailing: const Icon(Icons.keyboard_arrow_right)),
                     );

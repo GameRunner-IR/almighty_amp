@@ -173,7 +173,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
                 return NestedWillPopScope(
                   onWillPop: () => Future.value(false),
                   child: Dialog(
-                    backgroundColor: Colors.grey[700],
+                    backgroundColor: AppColors.surfaceContainerHigh,
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Row(
@@ -185,7 +185,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
                           if (connectionFailed)
                             const Icon(
                               Icons.error,
-                              color: Colors.red,
+                              color: AppColors.error,
                             ),
                           const SizedBox(
                             width: 8,
@@ -237,7 +237,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
         title: "Exit Almighty Amp?",
         cancelButton: "No",
         confirmButton: "Yes",
-        confirmColor: Colors.red,
+        confirmColor: AppColors.error,
         description: "Are you sure?", onConfirm: (val) {
       if (val) {
         //disconnect device if connected

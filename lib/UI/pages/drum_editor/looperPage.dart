@@ -9,6 +9,7 @@ import '../../../bluetooth/devices/features/looper.dart';
 import '../../../modules/tempo_trainer.dart';
 import '../../widgets/circular_button.dart';
 import '../../widgets/common/modeControlRegular.dart';
+import '../../theme.dart';
 
 class LooperControl extends StatefulWidget {
   final VoidCallback onStateChanged;
@@ -75,21 +76,21 @@ class _LooperControlState extends State<LooperControl> {
 
   Color _getRecordButtonColor() {
     if (!_blinkOn && _data.loopState > 0 && _data.loopState < 4) {
-      return Colors.grey[700]!;
+      return AppColors.textDisabled;
     }
     switch (_data.loopState) {
       case 0:
       case 1:
-        return Colors.red;
+        return AppColors.error;
       case 2:
       case 4:
-        return Colors.green;
+        return AppColors.success;
       case 3:
-        return Colors.amber[700]!;
+        return AppColors.warning;
       case 9:
-        return Colors.green;
+        return AppColors.success;
       default:
-        return Colors.red;
+        return AppColors.error;
     }
   }
 
@@ -100,7 +101,7 @@ class _LooperControlState extends State<LooperControl> {
 
   Color _getUndoButtonColor() {
     if (_data.loopUndoState == 2) return Colors.purple[700]!;
-    return Colors.blue;
+    return AppColors.accent;
   }
 
   bool getStopEnabled() {
@@ -156,12 +157,12 @@ class _LooperControlState extends State<LooperControl> {
                   CircularButton(
                       icon: Icons.stop,
                       iconPadding: size,
-                      backgroundColor: Colors.amber,
+                      backgroundColor: AppColors.warning,
                       onPressed: getStopEnabled() ? looper.looperStop : null),
                   CircularButton(
                       icon: Icons.clear,
                       iconPadding: size,
-                      backgroundColor: Colors.amber,
+                      backgroundColor: AppColors.warning,
                       onPressed: getClearEnabled() ? looper.looperClear : null),
                   CircularButton(
                       iconPadding: size,
@@ -200,7 +201,7 @@ class _LooperControlState extends State<LooperControl> {
         min: 0,
         max: 100,
         maxHeight: widget.smallControls ? 40 : null,
-        activeColor: Colors.blue,
+        activeColor: AppColors.accent,
         label: "Looper Level",
         value: looper.loopLevel.toDouble(),
         labelFormatter: (val) => val.toInt().toString(),

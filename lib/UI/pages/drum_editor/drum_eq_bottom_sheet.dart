@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:almighty_amp/bluetooth/NuxDeviceControl.dart';
 import '../../../bluetooth/devices/features/drumsTone.dart';
 import '../../widgets/thickSlider.dart';
+import '../../theme.dart';
 
 class DrumEQBottomSheet extends StatefulWidget {
   const DrumEQBottomSheet({super.key});
@@ -22,7 +23,7 @@ class _DrumEQBottomSheetState extends State<DrumEQBottomSheet> {
           max: 100,
           maxHeight: 45,
           skipEmitting: 5,
-          activeColor: Colors.blue,
+          activeColor: AppColors.accent,
           label: "Bass",
           value: dev.drumsBass,
           handleVerticalDrag: false,
@@ -37,7 +38,7 @@ class _DrumEQBottomSheetState extends State<DrumEQBottomSheet> {
           max: 100,
           maxHeight: 45,
           skipEmitting: 5,
-          activeColor: Colors.blue,
+          activeColor: AppColors.accent,
           label: "Middle",
           value: dev.drumsMiddle,
           handleVerticalDrag: false,
@@ -52,7 +53,7 @@ class _DrumEQBottomSheetState extends State<DrumEQBottomSheet> {
           max: 100,
           maxHeight: 45,
           skipEmitting: 5,
-          activeColor: Colors.blue,
+          activeColor: AppColors.accent,
           label: "Treble",
           value: dev.drumsTreble,
           handleVerticalDrag: false,

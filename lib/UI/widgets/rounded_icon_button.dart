@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 class RoundedIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget icon;
@@ -16,17 +18,29 @@ class RoundedIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onPressed != null;
     return Container(
-      decoration: ShapeDecoration(
-        color: onPressed != null ? Colors.blue : Colors.grey[800],
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(borderRadius)),
+      decoration: BoxDecoration(
+        color: enabled
+            ? AppColors.accent.withValues(alpha: 0.14)
+            : AppColors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(
+          color: enabled
+              ? AppColors.accent.withValues(alpha: 0.55)
+              : AppColors.outlineVariant,
+        ),
       ),
-      child: IconButton(
-        constraints: ButtonTheme.of(context).constraints,
-        icon: icon,
-        onPressed: onPressed,
-        tooltip: tooltip,
+      child: IconTheme(
+        data: IconThemeData(
+          color: enabled ? AppColors.accent : AppColors.textDisabled,
+        ),
+        child: IconButton(
+          constraints: ButtonTheme.of(context).constraints,
+          icon: icon,
+          onPressed: onPressed,
+          tooltip: tooltip,
+        ),
       ),
     );
   }

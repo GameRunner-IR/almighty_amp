@@ -9,6 +9,7 @@ import 'package:almighty_amp/bluetooth/NuxDeviceControl.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:qr_utils/qr_utils.dart';
+import '../theme.dart';
 
 // create a stateful widget for the page
 class MightyPatchesPage extends StatefulWidget {
@@ -187,11 +188,12 @@ class _MightyPatchesPageState extends State<MightyPatchesPage> {
       if (report.error != PresetQRError.Ok) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
             content: Text(
               QrUtils.QRMessages[report.error.index],
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 20),
+              style: const TextStyle(
+                  color: AppColors.textPrimary, fontSize: 20),
             )));
         return;
       }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:almighty_amp/midi/controllers/MidiController.dart';
+import '../theme.dart';
 
 class MidiControllerTile extends StatelessWidget {
   final MidiController controller;
@@ -40,7 +41,9 @@ class MidiControllerTile extends StatelessWidget {
             ),
           Icon(
             icon,
-            color: controller.connected ? Colors.blue : Colors.grey,
+            color: controller.connected
+                ? AppColors.accent
+                : AppColors.textDisabled,
           ),
         ],
       ),

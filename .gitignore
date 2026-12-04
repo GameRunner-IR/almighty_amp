@@ -1,3 +1,6 @@
+# Local F-Droid compliance tracking
+LOCAL_FDROID_COMPLIANCE_LEDGER.md
+
 # Miscellaneous
 *.class
 *.log

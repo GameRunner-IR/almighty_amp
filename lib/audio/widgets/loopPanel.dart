@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:almighty_amp/UI/widgets/common/numberPicker.dart';
+import 'package:almighty_amp/UI/theme.dart';
 import '../automationController.dart';
 
 class LoopPanel extends StatelessWidget {
@@ -56,7 +57,9 @@ class LoopPanel extends StatelessWidget {
             "Loop Times",
             style: TextStyle(
                 fontSize: dense ? 12 : 16,
-                color: automation.loopEnable ? Colors.white : Colors.grey[700]),
+                color: automation.loopEnable
+                    ? AppColors.textPrimary
+                    : AppColors.textDisabled),
           )),
           AbsorbPointer(
             absorbing: !automation.loopEnable,
@@ -67,11 +70,13 @@ class LoopPanel extends StatelessWidget {
               maxValue: 20,
               selectedTextStyle: TextStyle(
                   fontSize: 22,
-                  color:
-                      automation.loopEnable ? Colors.white : Colors.grey[700]),
+                  color: automation.loopEnable
+                      ? AppColors.textPrimary
+                      : AppColors.textDisabled),
               textStyle: TextStyle(
-                  color:
-                      automation.loopEnable ? Colors.grey : Colors.grey[800]),
+                  color: automation.loopEnable
+                      ? AppColors.textMuted
+                      : AppColors.textDisabled),
               zeroSymbol: "∞",
               value: automation.loopTimes,
               onChanged: automation.loopEnable == false

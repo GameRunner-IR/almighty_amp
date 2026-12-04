@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:almighty_amp/audio/models/trackAutomation.dart';
-import '../../bluetooth/devices/presets/Preset.dart';
+import 'package:almighty_amp/UI/theme.dart';
 import '../../bluetooth/devices/presets/preset_constants.dart';
 import '../automationController.dart';
 import '../models/waveform_data.dart';
@@ -22,7 +22,7 @@ class WaveformPainter extends CustomPainter {
   final Color color;
   final double strokeWidth;
   final Paint playbackPaint = Paint()
-    ..color = Colors.grey[200]!
+    ..color = AppColors.textPrimary
     ..strokeWidth = 1
     ..style = PaintingStyle.stroke;
 
@@ -37,7 +37,7 @@ class WaveformPainter extends CustomPainter {
       required this.automation,
       required this.showType,
       this.overallWaveform = false,
-      this.color = Colors.blue}) {
+      this.color = AppColors.accent}) {
     painter = Paint()
       ..style = PaintingStyle.fill
       ..color = color
@@ -53,7 +53,7 @@ class WaveformPainter extends CustomPainter {
     }
 
     greyPaint
-      ..color = Colors.grey
+      ..color = AppColors.textMuted
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
   }

@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../bluetooth/devices/NuxDevice.dart';
 import '../../platform/platformUtils.dart';
+import '../theme.dart';
 
 class QRExportDialog {
   final Image qrImage;
@@ -25,10 +26,11 @@ class QRExportDialog {
             IconButton(
                 icon: Icon(
                   Icons.adaptive.arrow_back,
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                 ),
                 onPressed: () => Navigator.of(context).pop()),
-            const Text("Share QR Code", style: TextStyle(color: Colors.white)),
+            const Text("Share QR Code",
+                style: TextStyle(color: AppColors.textPrimary)),
           ],
         ),
         insetPadding: EdgeInsets.zero,

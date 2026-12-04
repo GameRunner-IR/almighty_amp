@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../bluetooth/devices/NuxDevice.dart';
 import '../../../utilities/DelayTapTimer.dart';
 import 'drumEditor.dart';
+import '../../theme.dart';
 
 class TapButtons extends StatelessWidget {
   final NuxDevice device;
@@ -64,7 +65,7 @@ class TapButtons extends StatelessWidget {
                 overlayColor: MaterialStateProperty.resolveWith(
                   (states) {
                     return states.contains(MaterialState.pressed)
-                        ? Colors.lightBlue[100]
+                        ? AppColors.accent.withValues(alpha: 0.2)
                         : null;
                   },
                 ),

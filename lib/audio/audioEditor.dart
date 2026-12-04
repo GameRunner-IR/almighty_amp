@@ -342,7 +342,7 @@ class _AudioEditorState extends State<AudioEditor> {
                   ),
                   if (state != EditorState.play)
                     ColoredBox(
-                        color: Colors.grey[700]!,
+                        color: AppColors.surfaceContainerHigh,
                         child: const Padding(
                           padding: EdgeInsets.all(8.0),
                           child: Text(
@@ -365,7 +365,7 @@ class _AudioEditorState extends State<AudioEditor> {
                 height: 70,
                 child: const Icon(
                   Icons.skip_previous,
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   size: 50,
                 ),
               ),
@@ -380,7 +380,7 @@ class _AudioEditorState extends State<AudioEditor> {
                               ProcessingState.completed
                       ? Icons.play_arrow
                       : Icons.pause,
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   size: 50,
                 ),
               ),
@@ -389,7 +389,7 @@ class _AudioEditorState extends State<AudioEditor> {
                 height: 70,
                 child: const Icon(
                   Icons.chevron_left,
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   size: 60,
                 ),
               ),
@@ -398,7 +398,7 @@ class _AudioEditorState extends State<AudioEditor> {
                 height: 70,
                 child: const Icon(
                   Icons.chevron_right,
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   size: 60,
                 ),
               ),

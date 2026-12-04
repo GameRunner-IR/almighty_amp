@@ -3,6 +3,8 @@ import 'package:almighty_amp/UI/app_tabs.dart';
 import 'package:almighty_amp/UI/widgets/NuxAppBar.dart';
 import 'package:almighty_amp/UI/widgets/VolumeDrawer.dart';
 
+import '../theme.dart';
+
 class AppDrawer extends StatefulWidget {
   final void Function(int) onSwitchPageIndex;
   final int currentIndex;
@@ -56,7 +58,7 @@ class _AppDrawerState extends State<AppDrawer> {
         }
       },
       child: AnimatedContainer(
-        color: Colors.grey[850],
+        color: AppColors.surface,
         onEnd: () {
           if (isExpanded) expandChildren = true;
           setState(() {});
@@ -126,7 +128,7 @@ class _DrawerTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final color =
-        tileIndex == currentIndex ? colorScheme.primary : colorScheme.secondary;
+        tileIndex == currentIndex ? colorScheme.primary : AppColors.textSecondary;
     if (expanded) {
       return ListTile(
         selected: tileIndex == currentIndex,

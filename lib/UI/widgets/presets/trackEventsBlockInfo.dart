@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:almighty_amp/audio/setlist_player/setlistPlayerState.dart';
+import '../../theme.dart';
 
 class TrackEventsBlockInfo extends StatelessWidget {
   final Widget child;
@@ -22,7 +23,7 @@ class TrackEventsBlockInfo extends StatelessWidget {
                 sigmaY: 2,
               ),
               child: Container(
-                color: Colors.black54,
+                color: AppColors.background.withValues(alpha: 0.6),
               )),
         ),
         Padding(

@@ -14,6 +14,7 @@ import '../../bluetooth/devices/features/tuner.dart';
 import '../../midi/ControllerConstants.dart';
 import '../mightierIcons.dart';
 import '../pages/tunerPage.dart';
+import '../theme.dart';
 import 'common/blinkWidget.dart';
 
 class MAAppBar extends StatefulWidget implements PreferredSizeWidget {
@@ -89,7 +90,7 @@ class _NuxAppBarState extends State<MAAppBar> {
           Container(
             height: kToolbarHeight,
             width: kToolbarHeight,
-            color: Theme.of(context).primaryColor,
+            color: AppColors.surfaceContainerHigh,
             child: IconButton(
               icon: Icon(
                 widget.expanded ? Icons.arrow_left : Icons.arrow_right,
@@ -135,7 +136,7 @@ class _NuxAppBarState extends State<MAAppBar> {
                           Text(
                             "$batteryValue%",
                             style: const TextStyle(
-                                color: Colors.black,
+                                color: AppColors.textPrimary,
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold),
                           )
@@ -170,7 +171,7 @@ class _NuxAppBarState extends State<MAAppBar> {
                   stream: BLEMidiHandler.instance().status,
                   builder: (context, snapshot) {
                     IconData icon = Icons.bluetooth_disabled;
-                    Color color = Colors.grey;
+                    Color color = AppColors.textDisabled;
                     var status = BLEMidiHandler.instance().currentStatus;
                     switch (status) {
                       case MidiSetupStatus.bluetoothOff:
@@ -191,7 +192,7 @@ class _NuxAppBarState extends State<MAAppBar> {
                           children: [
                             Icon(
                               Icons.bluetooth_searching,
-                              color: Colors.grey,
+                              color: AppColors.textMuted,
                             ),
                             Icon(Icons.bluetooth_searching)
                           ],
@@ -199,7 +200,7 @@ class _NuxAppBarState extends State<MAAppBar> {
 
                       case MidiSetupStatus.deviceConnected:
                         icon = Icons.bluetooth_connected;
-                        color = Colors.white;
+                        color = AppColors.accent;
                         batteryValue = null;
                         break;
                       case MidiSetupStatus.deviceDisconnected:

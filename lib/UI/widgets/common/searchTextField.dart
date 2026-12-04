@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme.dart';
+
 class SearchTextField extends StatelessWidget {
   final TextEditingController controller;
   final void Function(String?)? onSearch;
@@ -14,10 +16,10 @@ class SearchTextField extends StatelessWidget {
       onSubmitted: onSearch,
       decoration: InputDecoration(
         hintText: "Search",
-        hintStyle: const TextStyle(color: Colors.grey),
+        hintStyle: const TextStyle(color: AppColors.textMuted),
         prefixIcon: const Icon(
           Icons.search,
-          color: Colors.grey,
+          color: AppColors.textMuted,
         ),
         suffixIcon: IconButton(
           onPressed: () {
@@ -25,7 +27,7 @@ class SearchTextField extends StatelessWidget {
             FocusScope.of(context).unfocus();
           },
           icon: const Icon(Icons.clear),
-          color: Colors.grey,
+          color: AppColors.textMuted,
         ),
       ),
     );

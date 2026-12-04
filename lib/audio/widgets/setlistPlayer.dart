@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:marquee_text/marquee_text.dart';
 import 'package:almighty_amp/UI/widgets/thickSlider.dart';
 import '../../UI/mightierIcons.dart';
+import '../../UI/theme.dart';
 import '../../UI/widgets/VolumeDrawer.dart';
+import '../../UI/widgets/neon.dart';
 import '../../bluetooth/NuxDeviceControl.dart';
 import '../../platform/platformUtils.dart';
 import '../../platform/simpleSharedPrefs.dart';
@@ -65,36 +67,28 @@ class _SetlistPlayerState extends State<SetlistPlayer> {
   }
 
   Widget createPlayerView(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
+    return LayoutBuilder(builder: (context, _) {
       return Material(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: ListView(
-          //crossAxisAlignment: CrossAxisAlignment.stretch,
-          //physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
           children: [
-            ListTile(
-              tileColor: Colors.grey[850],
-              leading: IconButton(
-                iconSize: 32,
-                onPressed: playerState.toggleExpanded,
-                icon: const Icon(Icons.keyboard_arrow_down),
-              ),
-              title: createTitle(),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: createFullTrackControls(constraints),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12.0),
-              child: Row(
+            _nowPlayingHeader(),
+            const SizedBox(height: 12),
+            _surfaceCard(
+              child: Column(
                 children: [
-                  Text(playerState.getMMSS(playerState.currentPosition)),
-                  Expanded(
-                      child: SliderTheme(
-                    data: SliderThemeData(
-                        trackShape: SliderRepeatTrackShape(state: playerState)),
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 5,
+                      activeTrackColor: AppColors.accent,
+                      inactiveTrackColor: AppColors.surfaceContainerHighest,
+                      thumbColor: AppColors.accent,
+                      overlayColor: AppColors.accent.withValues(alpha: 0.14),
+                      thumbShape:
+                          const RoundSliderThumbShape(enabledThumbRadius: 7),
+                      trackShape: SliderRepeatTrackShape(state: playerState),
+                    ),
                     child: Slider(
                       value:
                           playerState.currentPosition.inMilliseconds.toDouble(),
@@ -112,78 +106,238 @@ class _SetlistPlayerState extends State<SetlistPlayer> {
                         playerState.setPositionUpdateMode(false);
                       },
                     ),
-                  )),
-                  Text(playerState.getMMSS(playerState.getDuration()))
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                    child: Row(
+                      children: [
+                        Text(
+                          playerState.getMMSS(playerState.currentPosition),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const Spacer(),
+                        Text(
+                          playerState.getMMSS(playerState.getDuration()),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  LayoutBuilder(
+                    builder: (context, innerConstraints) => Row(
+                      mainAxisSize: MainAxisSize.max,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: createFullTrackControls(innerConstraints),
+                    ),
+                  ),
                 ],
               ),
             ),
-            /*ListTile(
-              title: Text("Current preset: aoufh"),
-            ),*/
-            CheckboxListTile(
-                title: const Text("Auto Advance"),
-                value: playerState.autoAdvance,
-                onChanged: (value) {
-                  playerState.autoAdvance = value ?? true;
-                  setState(() {});
-                }),
-            if (playerState.automation != null &&
-                playerState.automation!.loopEnable &&
-                playerState.automation!.abRepeatState != ABRepeatState.addedB)
-              ListTile(
-                title: Text("Loop ${createLoopLabel()}"),
-                trailing: ElevatedButton(
-                  child: const Text("Cancel Loop"),
-                  onPressed: () {
-                    playerState.automation?.forceLoopDisable();
+            const SizedBox(height: 12),
+            _surfaceCard(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Column(
+                children: [
+                  CheckboxListTile(
+                      title: const Text("Auto Advance"),
+                      value: playerState.autoAdvance,
+                      activeColor: AppColors.accent,
+                      checkColor: AppColors.onAccent,
+                      onChanged: (value) {
+                        playerState.autoAdvance = value ?? true;
+                        setState(() {});
+                      }),
+                  if (playerState.automation != null &&
+                      playerState.automation!.loopEnable &&
+                      playerState.automation!.abRepeatState !=
+                          ABRepeatState.addedB)
+                    ListTile(
+                      title: Text("Loop ${createLoopLabel()}"),
+                      trailing: ElevatedButton(
+                        child: const Text("Cancel Loop"),
+                        onPressed: () {
+                          playerState.automation?.forceLoopDisable();
 
+                          setState(() {});
+                        },
+                      ),
+                    ),
+                  const Divider(height: 1),
+                  SpeedPanel(
+                    compact: true,
+                    onSemitonesChanged: (val) {
+                      playerState.pitch = val;
+                      playerState.automation?.setPitch(val);
+                      setState(() {});
+                    },
+                    onSpeedChanged: (speed) {
+                      playerState.speed = speed;
+                      playerState.automation?.setSpeed(speed);
+                      setState(() {});
+                    },
+                    semitones: playerState.pitch,
+                    speed: playerState.speed,
+                  ),
+                ],
+              ),
+            ),
+            if (PlatformUtils.isAndroid) ...[
+              const SizedBox(height: 12),
+              _surfaceCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: ThickSlider(
+                  illuminated: true,
+                  activeColor: playerState.gain <= 0
+                      ? AppColors.accent
+                      : playerState.gain < 12
+                          ? AppColors.warning
+                          : AppColors.error,
+                  label: "Track Gain",
+                  value: playerState.gain,
+                  min: -20,
+                  max: 20,
+                  snapToCenter: true,
+                  labelFormatter: (val) =>
+                      "${playerState.gain.toStringAsFixed(1)} db",
+                  onChanged: (value, skip) {
+                    playerState.gain = value;
                     setState(() {});
+                  },
+                  onDragEnd: (value) {
+                    SharedPrefs()
+                        .setValue(SettingsKeys.trackGain, playerState.gain);
                   },
                 ),
               ),
-            SpeedPanel(
-              compact: true,
-              onSemitonesChanged: (val) {
-                playerState.pitch = val;
-                playerState.automation?.setPitch(val);
-                setState(() {});
-              },
-              onSpeedChanged: (speed) {
-                playerState.speed = speed;
-                playerState.automation?.setSpeed(speed);
-                setState(() {});
-              },
-              semitones: playerState.pitch,
-              speed: playerState.speed,
+            ],
+            const SizedBox(height: 12),
+            _surfaceCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: const VolumeSlider(label: "Amp Volume"),
             ),
-            if (PlatformUtils.isAndroid)
-              ThickSlider(
-                activeColor: playerState.gain <= 0
-                    ? Colors.blue
-                    : playerState.gain < 12
-                        ? Colors.amber
-                        : Colors.red,
-                label: "Track Gain",
-                value: playerState.gain,
-                min: -20,
-                max: 20,
-                snapToCenter: true,
-                labelFormatter: (val) =>
-                    "${playerState.gain.toStringAsFixed(1)} db",
-                onChanged: (value, skip) {
-                  playerState.gain = value;
-                  setState(() {});
-                },
-                onDragEnd: (value) {
-                  SharedPrefs()
-                      .setValue(SettingsKeys.trackGain, playerState.gain);
-                },
-              ),
-            const VolumeSlider(label: "Amp Volume")
           ],
         ),
       );
     });
+  }
+
+  Widget _nowPlayingHeader() {
+    return Row(
+      children: [
+        IconButton(
+          iconSize: 32,
+          onPressed: playerState.toggleExpanded,
+          icon: const Icon(Icons.keyboard_arrow_down),
+        ),
+        const SizedBox(width: 4),
+        _albumArt(),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.accent,
+                      boxShadow:
+                          Neon.glow(AppColors.accent, alpha: 0.90, blur: 8),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    "NOW PLAYING",
+                    style: TextStyle(
+                      fontSize: 10,
+                      letterSpacing: 1.6,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              DefaultTextStyle.merge(
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+                child: createTitle() ?? const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _albumArt() {
+    return Container(
+      width: 76,
+      height: 76,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            AppColors.accent.withValues(alpha: 0.30),
+            AppColors.surfaceContainerHighest,
+          ],
+        ),
+        border: Border.all(
+          color: AppColors.accent.withValues(alpha: 0.55),
+          width: 1.5,
+        ),
+        boxShadow: Neon.glow(AppColors.accent, alpha: 0.50, blur: 18),
+      ),
+      child: Center(
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.background,
+            border: Border.all(
+              color: AppColors.accent.withValues(alpha: 0.8),
+            ),
+            boxShadow: Neon.glow(AppColors.accent, alpha: 0.58, blur: 10),
+          ),
+          child: const Icon(
+            Icons.music_note,
+            size: 18,
+            color: AppColors.accent,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _surfaceCard({
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(14, 12, 14, 12),
+  }) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.outline),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
   }
 
   String createLoopLabel() {
@@ -208,73 +362,63 @@ class _SetlistPlayerState extends State<SetlistPlayer> {
     var iconSize = totalIconSize - 14;
     var padding = const EdgeInsets.all(7);
     return [
-      IconButton(
+      _TransportButton(
         padding: padding,
+        tight: true,
         onPressed: () {
           playerState.previous();
         },
         iconSize: iconSize,
-        icon: const Icon(
-          Icons.skip_previous,
-          color: Colors.white,
-        ),
+        icon: Icons.skip_previous,
       ),
-      IconButton(
+      _TransportButton(
         padding: padding,
+        tight: true,
         onPressed: () {
           playerState.setPosition(
               (playerState.currentPosition + const Duration(seconds: -5))
                   .inMilliseconds);
         },
         iconSize: iconSize,
-        icon: const Icon(
-          Icons.fast_rewind,
-          color: Colors.white,
-        ),
+        icon: Icons.fast_rewind,
       ),
-      IconButton(
+      _TransportButton(
         padding: padding,
+        tight: true,
+        primary: true,
         onPressed: () {
           playerState.playPause();
         },
         iconSize: iconSize,
-        icon: Icon(
-          playerState.state == PlayerState.play
-              ? Icons.pause
-              : Icons.play_arrow,
-          color: Colors.white,
-        ),
+        icon: playerState.state == PlayerState.play
+            ? Icons.pause
+            : Icons.play_arrow,
       ),
-      IconButton(
+      _TransportButton(
         padding: padding,
+        tight: true,
         onPressed: () {
           playerState.setPosition(
               (playerState.currentPosition + const Duration(seconds: 5))
                   .inMilliseconds);
         },
         iconSize: iconSize,
-        icon: const Icon(
-          Icons.fast_forward,
-          color: Colors.white,
-        ),
+        icon: Icons.fast_forward,
       ),
-      IconButton(
+      _TransportButton(
         padding: padding,
+        tight: true,
         onPressed: playerState.next,
         iconSize: iconSize,
-        icon: const Icon(
-          Icons.skip_next,
-          color: Colors.white,
-        ),
+        icon: Icons.skip_next,
       ),
-      IconButton(
+      _TransportButton(
         padding: padding,
+        tight: true,
+        active: playerState.abRepeat != ABRepeatState.off,
         onPressed: playerState.toggleABRepeat,
         iconSize: iconSize,
-        icon: Icon(
-          getABRepeatIcon(),
-          color: Colors.white,
-        ),
+        icon: getABRepeatIcon(),
       ),
     ];
   }
@@ -286,11 +430,11 @@ class SliderRepeatTrackShape extends RoundedRectSliderTrackShape {
   bool loopEnabled = false;
   final Paint repeatPaintOff = Paint()
     ..style = PaintingStyle.stroke
-    ..color = Colors.grey[700]!
+    ..color = AppColors.outline
     ..strokeWidth = 2;
   final Paint repeatPaint = Paint()
     ..style = PaintingStyle.stroke
-    ..color = Colors.green
+    ..color = AppColors.success
     ..strokeWidth = 2;
   SliderRepeatTrackShape({required this.state}) {
     if (state.automation != null && state.automation!.loopEnable == true) {
@@ -408,45 +552,122 @@ class SetlistMiniPlayerState extends State<SetlistMiniPlayer> {
 
   List<Widget> createMiniTrackControls() {
     return [
-      IconButton(
+      _TransportButton(
         onPressed: playerState.playPause,
-        icon: Icon(
-          playerState.state == PlayerState.play
-              ? Icons.pause
-              : Icons.play_arrow,
-          color: Colors.white,
-          size: 30,
-        ),
+        iconSize: 26,
+        primary: true,
+        padding: const EdgeInsets.all(4),
+        icon: playerState.state == PlayerState.play
+            ? Icons.pause
+            : Icons.play_arrow,
       ),
-      IconButton(
+      _TransportButton(
         onPressed: playerState.next,
-        icon: const Icon(
-          Icons.skip_next,
-          color: Colors.white,
-          size: 30,
-        ),
+        iconSize: 26,
+        padding: const EdgeInsets.all(4),
+        icon: Icons.skip_next,
       )
     ];
+  }
+
+  double _progress() {
+    final total = playerState.getDuration().inMilliseconds;
+    if (total <= 0) return 0;
+    return (playerState.currentPosition.inMilliseconds / total).clamp(0.0, 1.0);
   }
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.grey[850],
-      child: ListTile(
-        onTap: playerState.toggleExpanded,
-        leading: IconButton(
-          iconSize: 32,
-          onPressed: playerState.toggleExpanded,
-          icon: const Icon(Icons.keyboard_arrow_up),
+      color: AppColors.surfaceContainer,
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.outline)),
         ),
-        minLeadingWidth: 0,
-        title: createTitle(),
-        trailing: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: createMiniTrackControls()),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LinearProgressIndicator(
+              value: _progress(),
+              minHeight: 2,
+              backgroundColor: AppColors.surfaceContainerHighest,
+              color: AppColors.accent,
+            ),
+            ListTile(
+              onTap: playerState.toggleExpanded,
+              leading: IconButton(
+                iconSize: 32,
+                onPressed: playerState.toggleExpanded,
+                icon: const Icon(Icons.keyboard_arrow_up),
+              ),
+              minLeadingWidth: 0,
+              title: createTitle(),
+              trailing: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: createMiniTrackControls()),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Circular transport control with a subtle hardware-style rim and, for the
+/// primary play/pause action, a static accent glow.
+class _TransportButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onPressed;
+  final double iconSize;
+  final EdgeInsets padding;
+  final bool primary;
+  final bool active;
+  final bool tight;
+
+  const _TransportButton({
+    required this.icon,
+    required this.onPressed,
+    required this.iconSize,
+    this.padding = const EdgeInsets.all(7),
+    this.primary = false,
+    this.active = false,
+    this.tight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color rim = primary || active
+        ? AppColors.accent.withValues(alpha: primary ? 0.90 : 0.70)
+        : AppColors.outline;
+    final Widget button = IconButton(
+      padding: padding,
+      constraints: tight ? const BoxConstraints() : null,
+      onPressed: onPressed,
+      iconSize: iconSize,
+      style: IconButton.styleFrom(
+        shape: const CircleBorder(),
+        backgroundColor:
+            primary ? AppColors.accent : AppColors.surfaceContainerHigh,
+        foregroundColor:
+            primary ? AppColors.onAccent : AppColors.textPrimary,
+        side: BorderSide(color: rim),
+      ),
+      icon: Icon(icon),
+    );
+
+    if (!primary && !active) return button;
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: Neon.glow(
+          AppColors.accent,
+          alpha: primary ? 0.70 : 0.48,
+          blur: primary ? 18 : 12,
+          spread: primary ? 1.5 : 0,
+        ),
+      ),
+      child: button,
     );
   }
 }

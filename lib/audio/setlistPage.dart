@@ -53,7 +53,7 @@ class _SetlistPageState extends State<SetlistPage> {
                 "Are you sure you want to remove ${item.trackReference!.name}?",
             cancelButton: "Cancel",
             confirmButton: "Delete",
-            confirmColor: Colors.red, onConfirm: (delete) {
+            confirmColor: AppColors.error, onConfirm: (delete) {
           if (delete) {
             SetlistItem? currentSong = findPlayedTrack();
             widget.setlist.items.remove(item);
@@ -132,7 +132,7 @@ class _SetlistPageState extends State<SetlistPage> {
           selected.containsKey(index)
               ? Icons.check_circle
               : Icons.brightness_1_outlined,
-          color: selected.containsKey(index) ? null : Colors.grey[800],
+          color: selected.containsKey(index) ? null : AppColors.outline,
         ),
       );
     }
@@ -163,22 +163,22 @@ class _SetlistPageState extends State<SetlistPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-            backgroundColor: Colors.grey[850],
+            backgroundColor: AppColors.surface,
             title: Text(widget.setlist.name)),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Expanded(
               child: ListTileTheme(
-                selectedTileColor: const Color.fromARGB(255, 9, 51, 116),
-                selectedColor: Colors.white,
-                iconColor: Colors.white,
+                selectedTileColor: AppColors.accent.withValues(alpha: 0.12),
+                selectedColor: AppColors.accent,
+                iconColor: AppColors.textSecondary,
                 child: IndexedStack(
                   index: widget.setlist.items.isNotEmpty ? 0 : 1,
                   children: [
                     Theme(
                       data: Theme.of(context).copyWith(
-                        canvasColor: Colors.grey[700],
+                        canvasColor: AppColors.surfaceContainerHigh,
                       ),
                       child: ReorderableListView.builder(
                           buildDefaultDragHandles: false,
@@ -217,7 +217,7 @@ class _SetlistPageState extends State<SetlistPage> {
                                             height: 48,
                                             child: const Icon(
                                               Icons.drag_handle,
-                                              color: Colors.grey,
+                                              color: AppColors.textMuted,
                                               size: 24,
                                             ),
                                           ),
@@ -278,8 +278,8 @@ class _SetlistPageState extends State<SetlistPage> {
         floatingActionButton: widget.readOnly
             ? null
             : FloatingActionButton(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.onAccent,
                 onPressed: () {
                   if (_multiselectMode) {
                     //delete mode
@@ -290,7 +290,7 @@ class _SetlistPageState extends State<SetlistPage> {
                             "Are you sure you want to remove ${selected.length} items?",
                         cancelButton: "Cancel",
                         confirmButton: "Delete",
-                        confirmColor: Colors.red, onConfirm: (delete) async {
+                        confirmColor: AppColors.error, onConfirm: (delete) async {
                       if (delete) {
                         SetlistItem? currentSong = findPlayedTrack();
 

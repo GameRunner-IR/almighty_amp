@@ -7,6 +7,7 @@ import 'package:almighty_amp/bluetooth/devices/effects/Processor.dart';
 import 'package:almighty_amp/midi/ControllerConstants.dart';
 import 'package:almighty_amp/midi/MidiControllerManager.dart';
 import 'package:almighty_amp/midi/controllers/MidiController.dart';
+import '../theme.dart';
 
 class HotkeysSetup extends StatefulWidget {
   final MidiController controller;
@@ -179,7 +180,7 @@ class _HotkeysSetupState extends State<HotkeysSetup> {
     var dev = NuxDeviceControl.instance().device;
 
     //add master volume
-    widgets.add(buildWidget("Volume", Icons.volume_up, Colors.white,
+    widgets.add(buildWidget("Volume", Icons.volume_up, AppColors.textPrimary,
         HotkeyControl.MasterVolumeSet, 0, 0, true,
         infoButton: null));
 

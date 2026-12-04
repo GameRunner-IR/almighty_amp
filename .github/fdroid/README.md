@@ -18,6 +18,8 @@ workflow.
    image and executes:
    - `fdroid readmeta`
    - `fdroid lint ir.gamerunner.almightyamp`
+   - `fdroid fetchsrclibs --verbose ir.gamerunner.almightyamp:70`
+   - a check that `build/srclib/flutter` exists and reports its Git revision
    - `fdroid build --verbose --on-server --no-tarball ir.gamerunner.almightyamp:70`
 5. Uploads logs and diagnostics as the `fdroid-preflight-diagnostics` artifact.
    If the build succeeds, the unsigned APK is uploaded separately as the
@@ -49,6 +51,22 @@ not provide that. `--on-server` is the flag F-Droid uses *inside* the
 build-server VM; running it in the official buildserver image exercises the
 same in-VM command path without Vagrant. It also allows F-Droid's
 `auto_install_ndk` step to install the NDK required by the metadata.
+
+## Why srclibs are fetched separately
+
+`fdroid build --on-server` assumes `build/srclib/` has already been populated.
+In the production flow the host runs `fdroid build --server`, which clones the
+srclibs and copies them into the buildserver VM before invoking the in-VM
+build. This workflow bypasses the host side, so it must perform that setup
+itself. It uses the official `fetchsrclibs` plugin from fdroidserver's
+`examples/` directory, which exists specifically to prepare srclibs for
+`fdroid build --on-server`.
+
+After fetching, the workflow verifies that `build/srclib/flutter` is a real Git
+checkout and reports its path and revision before starting the build. Without
+this step the metadata's prebuild command fails with
+`fatal: cannot change to '/build/build/srclib/flutter': No such file or
+directory`.
 
 ## Triggering
 

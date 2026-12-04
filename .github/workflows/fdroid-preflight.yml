@@ -194,10 +194,10 @@ jobs:
           test -f "${WORK}/fdroiddata/config.yml"
           test -f "${WORK}/fdroiddata/srclibs/flutter.yml"
 
-      - name: Run fdroid readmeta, lint, and build
+      - name: Run fdroid readmeta, lint, fetch srclibs, and build
         shell: bash
         run: |
-          # Run all three stages so a partial failure still yields useful logs;
+          # Run every stage so a partial failure still yields useful logs;
           # the step still fails if any stage failed.
           set -uo pipefail
           status=0
@@ -224,9 +224,50 @@ jobs:
             fi
           }
 
+          check_flutter_srclib() {
+            echo "::group::verify Flutter srclib"
+            set +e
+            docker run --rm \
+              --entrypoint /bin/bash \
+              --volume "${WORK}/fdroiddata:/build:z" \
+              "$FDROID_IMAGE" -c '
+                lib=/build/build/srclib/flutter
+                echo "path: $lib"
+                if ! git -c safe.directory="$lib" -C "$lib" rev-parse --git-dir >/dev/null 2>&1; then
+                  echo "::error::Flutter srclib checkout is missing or not a git repository at $lib"
+                  echo "build/srclib contents:"
+                  ls -la /build/build/srclib 2>/dev/null || true
+                  echo "build directory contents:"
+                  ls -la /build/build 2>/dev/null || true
+                  exit 1
+                fi
+                echo "HEAD: $(git -c safe.directory="$lib" -C "$lib" rev-parse HEAD)"
+                echo "describe: $(git -c safe.directory="$lib" -C "$lib" describe --tags --always 2>/dev/null || echo unknown)"
+                git -c safe.directory="$lib" -C "$lib" status --short --branch | head -5 || true
+              ' 2>&1 | tee "${OUT}/srclib-flutter.log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            echo "$rc" > "${OUT}/srclib-flutter.exit-code"
+            echo "Flutter srclib check exit code: ${rc}"
+            echo "::endgroup::"
+            return "$rc"
+          }
+
           run_stage readmeta readmeta
           run_stage lint lint "$APP_ID"
-          run_stage build build --verbose --on-server --no-tarball "${APP_ID}:${APP_VERSION_CODE}"
+
+          # `fdroid build --on-server` deliberately does not clone srclibs:
+          # in the production flow `fdroid build --server` on the host clones
+          # them and copies build/srclib into the buildserver VM first. The
+          # official fetchsrclibs plugin performs that same setup step here.
+          run_stage fetchsrclibs fetchsrclibs --verbose "${APP_ID}:${APP_VERSION_CODE}"
+
+          if check_flutter_srclib; then
+            run_stage build build --verbose --on-server --no-tarball "${APP_ID}:${APP_VERSION_CODE}"
+          else
+            status=1
+            echo "::error::Skipping fdroid build because the Flutter srclib was not prepared."
+          fi
 
           if [ "$status" -ne 0 ]; then
             echo "::error::One or more F-Droid preflight stages failed. See the diagnostics artifact."

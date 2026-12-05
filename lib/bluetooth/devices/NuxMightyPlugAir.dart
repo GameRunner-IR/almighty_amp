@@ -160,7 +160,7 @@ class NuxMightyPlug extends NuxDevice {
     //get channel names
     for (var preset in presets) {
       (preset as PlugAirPreset).setFirmwareVersion(version.index);
-      channelNames.add("Channel ${preset.channelName}");
+      channelNames.add(preset.channelName);
     }
   }
 

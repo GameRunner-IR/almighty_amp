@@ -200,7 +200,7 @@ class NuxMightyPlugPro extends NuxReorderableDevice<PlugProPreset>
 
     for (var preset in presets) {
       (preset as PlugProPreset).setFirmwareVersion(version.index);
-      channelNames.add("Channel ${preset.channelName}");
+      channelNames.add(preset.channelName);
     }
   }
 

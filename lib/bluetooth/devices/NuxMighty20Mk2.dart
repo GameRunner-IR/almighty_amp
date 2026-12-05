@@ -4,6 +4,7 @@
 import 'NuxMightyPlugPro.dart';
 import 'communication/plugProCommunication.dart';
 import '../../platform/simpleSharedPrefs.dart';
+import 'device_data/drumstyles.dart';
 import 'effects/plug_pro/EQ.dart';
 
 import 'features/looper.dart';
@@ -218,6 +219,10 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro implements Looper {
 
   @override
   bool get supportsIRNames => false;
+
+  @override
+  Map<String, Map<dynamic, dynamic>> getDrumStyles() =>
+      DrumStyles.drumCategoriesPro;
 
 
 

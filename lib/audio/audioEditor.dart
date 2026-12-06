@@ -16,6 +16,8 @@ import 'package:almighty_amp/audio/widgets/presetsPanel.dart';
 import 'package:almighty_amp/bluetooth/NuxDeviceControl.dart';
 import 'package:almighty_amp/bluetooth/devices/NuxDevice.dart';
 import 'package:almighty_amp/platform/simpleSharedPrefs.dart';
+import 'package:almighty_amp/platform/windows_bluetooth_audio_manager.dart';
+import 'package:almighty_amp/bluetooth/bleMidiHandler.dart';
 import 'package:page_view_indicators/circle_page_indicator.dart';
 
 import 'models/jamTrack.dart';
@@ -40,9 +42,7 @@ class _AudioEditorState extends State<AudioEditor> {
   AudioWaveformDecoder decoder = AudioWaveformDecoder();
   late AutomationController automation;
 
-  final controller = PageController(
-    initialPage: 0,
-  );
+  final controller = PageController(initialPage: 0);
 
   final _currentPageNotifier = ValueNotifier<int>(0);
 
@@ -64,6 +64,11 @@ class _AudioEditorState extends State<AudioEditor> {
 
   String _resolvedPath = "";
 
+  DateTime? _pausedAt;
+  bool _workaroundInFlight = false;
+  bool _hasEverPlayed = false;
+  bool _lastPlaying = false;
+
   @override
   void initState() {
     super.initState();
@@ -72,8 +77,10 @@ class _AudioEditorState extends State<AudioEditor> {
     WidgetsFlutterBinding.ensureInitialized();
 
     if (AppThemeConfig.allowRotation) {
-      SystemChrome.setPreferredOrientations(
-          [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
     }
 
     device = NuxDeviceControl.instance().device;
@@ -120,22 +127,26 @@ class _AudioEditorState extends State<AudioEditor> {
     try {
       await decoder.open(_resolvedPath, legacy);
 
-      decoder.decode(() {
-        wfData = WaveformData(maxValue: 1, data: decoder.samples);
-      }, () {
-        if (pageLeft) {
+      decoder.decode(
+        () {
+          wfData = WaveformData(maxValue: 1, data: decoder.samples);
+        },
+        () {
+          if (pageLeft) {
+            freeDecoder();
+            return false;
+          }
+          wfData!.setUpdate();
+          setState(() {});
+          return true;
+        },
+        () {
+          //final update
+          wfData!.setReady();
+          setState(() {});
           freeDecoder();
-          return false;
-        }
-        wfData!.setUpdate();
-        setState(() {});
-        return true;
-      }, () {
-        //final update
-        wfData!.setReady();
-        setState(() {});
-        freeDecoder();
-      });
+        },
+      );
     } catch (e) {
       debugPrint("Waveform decode failed: $e");
       await _createPlaceholderWaveform();
@@ -177,9 +188,107 @@ class _AudioEditorState extends State<AudioEditor> {
     return (percentage * decoder.duration * 1000).round();
   }
 
-  void playFrom(int sample) {
+  Future<void> playFrom(int sample) async {
+    if (_workaroundInFlight || pageLeft) return;
     automation.seek(Duration(milliseconds: sampleToMs(sample)));
-    if (automation.playing == false) automation.play();
+    if (automation.playing == true) return;
+
+    final firstPlay = !_hasEverPlayed;
+    final pausedAt = _pausedAt;
+    int pauseMs = 0;
+    if (!firstPlay && pausedAt != null) {
+      pauseMs = DateTime.now().difference(pausedAt).inMilliseconds;
+    }
+    final longPauseResume = !firstPlay && pausedAt != null && pauseMs > 8000;
+    debugPrint(
+      '${WindowsBluetoothAudioManager.logPrefix} [song-editor-play-from] '
+      'firstPlay=$firstPlay pauseMs=$pauseMs '
+      'longPauseResume=$longPauseResume',
+    );
+
+    if (firstPlay || longPauseResume) {
+      await _applyWindowsPlaybackWorkaroundIfNeeded(
+        reason: firstPlay ? 'song-editor-first-play' : 'song-editor-resume',
+      );
+    }
+    if (!mounted || pageLeft) return;
+
+    await automation.play();
+    _hasEverPlayed = true;
+    _pausedAt = null;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _onPlayPausePressed() async {
+    if (_workaroundInFlight || pageLeft) return;
+
+    final playing = automation.player.playerState.playing == true;
+    if (playing) {
+      await automation.player.pause();
+      _pausedAt = DateTime.now();
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} '
+        '[song-editor-pause] pausedAt=$_pausedAt',
+      );
+      if (mounted) setState(() {});
+      return;
+    }
+
+    final firstPlay = !_hasEverPlayed;
+    final pausedAt = _pausedAt;
+    int pauseMs = 0;
+    if (!firstPlay && pausedAt != null) {
+      pauseMs = DateTime.now().difference(pausedAt).inMilliseconds;
+    }
+    final longPauseResume = !firstPlay && pausedAt != null && pauseMs > 8000;
+    debugPrint(
+      '${WindowsBluetoothAudioManager.logPrefix} [song-editor-play] '
+      'firstPlay=$firstPlay pauseMs=$pauseMs '
+      'longPauseResume=$longPauseResume',
+    );
+
+    if (firstPlay || longPauseResume) {
+      await _applyWindowsPlaybackWorkaroundIfNeeded(
+        reason: firstPlay ? 'song-editor-first-play' : 'song-editor-resume',
+      );
+    }
+    if (!mounted || pageLeft) return;
+
+    await automation.play();
+    _hasEverPlayed = true;
+    _pausedAt = null;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _applyWindowsPlaybackWorkaroundIfNeeded({
+    required String reason,
+  }) async {
+    final manager = WindowsBluetoothAudioManager.instance;
+    if (!manager.isEnabled) return;
+    if (_workaroundInFlight) {
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} [$reason] '
+        'workaround already in flight; skipping',
+      );
+      return;
+    }
+
+    _workaroundInFlight = true;
+    try {
+      await manager.runBeforePlaybackStart<void>(
+        device: device,
+        connectedBleName: BLEMidiHandler.instance().connectedDevice?.name,
+        reason: reason,
+        operation: () async {},
+      );
+    } catch (e) {
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} [$reason] '
+        'workaround failed but playback will continue: $e',
+      );
+    } finally {
+      _workaroundInFlight = false;
+    }
   }
 
   void playPositionUpdate(Duration position) {
@@ -195,7 +304,19 @@ class _AudioEditorState extends State<AudioEditor> {
 
   void playerStateUpdate(PlayerState state) {
     //just refresh state so the play button is correct
-    setState(() {});
+    final playing = state.playing;
+    if (playing && !_lastPlaying) {
+      _hasEverPlayed = true;
+      _pausedAt = null;
+    } else if (!playing && _lastPlaying) {
+      _pausedAt = DateTime.now();
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} '
+        '[song-editor-pause] pausedAt=$_pausedAt',
+      );
+    }
+    _lastPlaying = playing;
+    if (mounted) setState(() {});
   }
 
   void timingData(double samplesPerPixel, double msPerSample) {
@@ -206,8 +327,9 @@ class _AudioEditorState extends State<AudioEditor> {
   void stepLeft() {
     var event = automation.selectedEvent;
     if (event == null) return;
-    var subtract =
-        Duration(milliseconds: (_samplesPerPixel / _msPerSample).ceil());
+    var subtract = Duration(
+      milliseconds: (_samplesPerPixel / _msPerSample).ceil(),
+    );
     if (event.eventTime > subtract) {
       event.eventTime -= subtract;
     } else {
@@ -221,8 +343,9 @@ class _AudioEditorState extends State<AudioEditor> {
   void stepRight() {
     var event = automation.selectedEvent;
     if (event == null) return;
-    var subtract =
-        Duration(milliseconds: (_samplesPerPixel / _msPerSample).ceil());
+    var subtract = Duration(
+      milliseconds: (_samplesPerPixel / _msPerSample).ceil(),
+    );
     var songLength = automation.duration;
     if (event.eventTime < songLength - subtract) {
       event.eventTime += subtract;
@@ -271,18 +394,17 @@ class _AudioEditorState extends State<AudioEditor> {
             DeviceOrientation.portraitUp,
             DeviceOrientation.portraitDown,
             DeviceOrientation.landscapeLeft,
-            DeviceOrientation.landscapeRight
+            DeviceOrientation.landscapeRight,
           ]);
         }
 
         return true;
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text("Song editor"),
-        ),
-        body: Column(children: [
-          Expanded(
+        appBar: AppBar(title: const Text("Song editor")),
+        body: Column(
+          children: [
+            Expanded(
               flex: 3,
               child: Stack(
                 alignment: Alignment.center,
@@ -307,8 +429,9 @@ class _AudioEditorState extends State<AudioEditor> {
                             state = EditorState.play;
                             automation
                                 .addEvent(
-                                    Duration(milliseconds: sampleToMs(sample)),
-                                    AutomationEventType.preset)
+                                  Duration(milliseconds: sampleToMs(sample)),
+                                  AutomationEventType.preset,
+                                )
                                 .setPresetUuid(selectedPreset["uuid"]);
                           });
                           break;
@@ -316,16 +439,19 @@ class _AudioEditorState extends State<AudioEditor> {
                           if (duplicatedEvent == null) break;
                           setState(() {
                             state = EditorState.play;
-                            automation.addEventFromOther(duplicatedEvent!,
-                                Duration(milliseconds: sampleToMs(sample)));
+                            automation.addEventFromOther(
+                              duplicatedEvent!,
+                              Duration(milliseconds: sampleToMs(sample)),
+                            );
                           });
                           break;
                         case EditorState.insertLoop1:
                           setState(() {
                             state = EditorState.insertLoop2;
                             automation.addEvent(
-                                Duration(milliseconds: sampleToMs(sample)),
-                                AutomationEventType.loop);
+                              Duration(milliseconds: sampleToMs(sample)),
+                              AutomationEventType.loop,
+                            );
                           });
                           break;
                         case EditorState.insertLoop2:
@@ -333,8 +459,9 @@ class _AudioEditorState extends State<AudioEditor> {
                             state = EditorState.play;
                             automation.useLoopPoints = true;
                             automation.addEvent(
-                                Duration(milliseconds: sampleToMs(sample)),
-                                AutomationEventType.loop);
+                              Duration(milliseconds: sampleToMs(sample)),
+                              AutomationEventType.loop,
+                            );
                           });
                           break;
                       }
@@ -342,69 +469,67 @@ class _AudioEditorState extends State<AudioEditor> {
                   ),
                   if (state != EditorState.play)
                     ColoredBox(
-                        color: AppColors.surfaceContainerHigh,
-                        child: const Padding(
-                          padding: EdgeInsets.all(8.0),
-                          child: Text(
-                            "Tap here to insert event",
-                          ),
-                        ))
+                      color: AppColors.surfaceContainerHigh,
+                      child: const Padding(
+                        padding: EdgeInsets.all(8.0),
+                        child: Text("Tap here to insert event"),
+                      ),
+                    ),
                 ],
-              )),
-          //Playback controls
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              MaterialButton(
-                onPressed: () {
-                  automation.rewind();
-                  setState(() {
-                    currentSample = 0;
-                  });
-                },
-                height: 70,
-                child: const Icon(
-                  Icons.skip_previous,
-                  color: AppColors.textPrimary,
-                  size: 50,
-                ),
               ),
-              MaterialButton(
-                onPressed: () {
-                  automation.playPause();
-                },
-                height: 70,
-                child: Icon(
-                  automation.playerState.playing == false ||
-                          automation.playerState.processingState ==
-                              ProcessingState.completed
-                      ? Icons.play_arrow
-                      : Icons.pause,
-                  color: AppColors.textPrimary,
-                  size: 50,
+            ),
+            //Playback controls
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                MaterialButton(
+                  onPressed: () {
+                    automation.rewind();
+                    setState(() {
+                      currentSample = 0;
+                    });
+                  },
+                  height: 70,
+                  child: const Icon(
+                    Icons.skip_previous,
+                    color: AppColors.textPrimary,
+                    size: 50,
+                  ),
                 ),
-              ),
-              MaterialButton(
-                onPressed: stepLeft, //move event left
-                height: 70,
-                child: const Icon(
-                  Icons.chevron_left,
-                  color: AppColors.textPrimary,
-                  size: 60,
+                MaterialButton(
+                  onPressed: _onPlayPausePressed,
+                  height: 70,
+                  child: Icon(
+                    automation.playerState.playing == false ||
+                            automation.playerState.processingState ==
+                                ProcessingState.completed
+                        ? Icons.play_arrow
+                        : Icons.pause,
+                    color: AppColors.textPrimary,
+                    size: 50,
+                  ),
                 ),
-              ),
-              MaterialButton(
-                onPressed: stepRight, //move event left
-                height: 70,
-                child: const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textPrimary,
-                  size: 60,
+                MaterialButton(
+                  onPressed: stepLeft, //move event left
+                  height: 70,
+                  child: const Icon(
+                    Icons.chevron_left,
+                    color: AppColors.textPrimary,
+                    size: 60,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          Expanded(
+                MaterialButton(
+                  onPressed: stepRight, //move event left
+                  height: 70,
+                  child: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.textPrimary,
+                    size: 60,
+                  ),
+                ),
+              ],
+            ),
+            Expanded(
               flex: 2,
               child: IndexedStack(
                 index: state == EditorState.play ? 0 : 1,
@@ -420,21 +545,22 @@ class _AudioEditorState extends State<AudioEditor> {
                     },
                     children: [
                       PresetsPanel(
-                          automation: automation,
-                          onDelete: () {
-                            if (automation.selectedEvent != null) {
-                              automation.removeEvent(automation.selectedEvent!);
-                            }
-                            setState(() {});
-                          },
-                          onEditEvent: editEvent,
-                          onDuplicateEvent: duplicateEvent,
-                          onSelectedPreset: (preset) {
-                            setState(() {
-                              selectedPreset = preset;
-                              state = EditorState.insert;
-                            });
-                          }),
+                        automation: automation,
+                        onDelete: () {
+                          if (automation.selectedEvent != null) {
+                            automation.removeEvent(automation.selectedEvent!);
+                          }
+                          setState(() {});
+                        },
+                        onEditEvent: editEvent,
+                        onDuplicateEvent: duplicateEvent,
+                        onSelectedPreset: (preset) {
+                          setState(() {
+                            selectedPreset = preset;
+                            state = EditorState.insert;
+                          });
+                        },
+                      ),
                       LoopPanel(
                         automation: automation,
                         onUseLoopPoints: useLoopPoints,
@@ -478,20 +604,22 @@ class _AudioEditorState extends State<AudioEditor> {
                       state = EditorState.play;
                       setState(() {});
                     },
-                  )
-                ],
-              )),
-          Container(
-            height: 30,
-            alignment: Alignment.center,
-            child: state != EditorState.play
-                ? null
-                : CirclePageIndicator(
-                    itemCount: 3,
-                    currentPageNotifier: _currentPageNotifier,
                   ),
-          )
-        ]),
+                ],
+              ),
+            ),
+            Container(
+              height: 30,
+              alignment: Alignment.center,
+              child: state != EditorState.play
+                  ? null
+                  : CirclePageIndicator(
+                      itemCount: 3,
+                      currentPageNotifier: _currentPageNotifier,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

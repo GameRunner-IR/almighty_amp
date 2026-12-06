@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:path/path.dart' as path;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -26,6 +27,8 @@ class SettingsKeys {
   static const String tempoTrainerChangeMode = "trainerChangeMode";
   static const String tempoTrainerChangeUnits = "trainerChangeUnits";
   static const String trackGain = "jamTracksGain";
+  // Windows-only: temporarily disconnect BT audio during BLE connect / Jam Track start
+  static const String winBtAudioWorkaround = "winBtAudioWorkaround";
   // MKII Bluetooth EQ has no usable SysEx read-back, so its four CC values are
   // kept locally as a list of 0-100 MIDI values.
   static const String mk2BluetoothEQ = "mk2BluetoothEQ";

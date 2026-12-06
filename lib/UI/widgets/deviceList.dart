@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../bluetooth/bleMidiHandler.dart';
+import '../../bluetooth/NuxDeviceControl.dart';
 import '../theme.dart';
 
 class DeviceList extends StatelessWidget {
@@ -32,14 +33,17 @@ class DeviceList extends StatelessWidget {
       itemBuilder: (context, index) {
         final result = midiHandler.nuxDevices[index];
         return ListTile(
-          title: Text(result.name,
-              style: Theme.of(context).textTheme.headlineSmall!.copyWith(
+          title: Text(
+            result.name,
+            style: Theme.of(context).textTheme.headlineSmall!.copyWith(
                   color: isConnected(result.id)
                       ? AppColors.accent
-                      : AppColors.textPrimary)),
+                      : AppColors.textPrimary,
+                ),
+          ),
           trailing: const Icon(Icons.bluetooth, color: AppColors.textSecondary),
           onTap: () {
-            midiHandler.connectToDevice(result.device);
+            NuxDeviceControl.instance().connectAmpDevice(result.device);
           },
         );
       },

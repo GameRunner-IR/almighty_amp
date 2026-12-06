@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../platform/simpleSharedPrefs.dart';
+import '../../platform/windows_bluetooth_audio_manager.dart';
+import '../../bluetooth/NuxDeviceControl.dart';
+import '../../bluetooth/bleMidiHandler.dart';
 import '../automationController.dart';
 import '../models/setlist.dart';
 
@@ -29,6 +32,12 @@ class SetlistPlayerState extends ChangeNotifier {
   Duration currentPosition = const Duration(seconds: 0);
   bool _autoAdvance = true;
   bool _inPositionUpdateMode = false;
+
+  // Windows Bluetooth audio workaround bookkeeping.
+  DateTime? _pausedAt;
+  bool _hasEverPlayedCurrentTrack = false;
+  bool _workaroundInFlight = false;
+  bool _playPauseInFlight = false;
 
   bool _expanded = false;
   bool get expanded => _expanded;
@@ -73,7 +82,7 @@ class SetlistPlayerState extends ChangeNotifier {
 
     await _openTrack(setlistIndex);
 
-    await play();
+    await play(applyWorkaround: true);
     notifyListeners();
   }
 
@@ -85,6 +94,8 @@ class SetlistPlayerState extends ChangeNotifier {
     if (setlist == null) return;
     currentPosition = const Duration(milliseconds: 0);
     currentTrack = index;
+    _pausedAt = null;
+    _hasEverPlayedCurrentTrack = false;
     var track = setlist!.items[index].trackReference;
     if (track != null) {
       print("Opening track ${track.name}");
@@ -99,27 +110,114 @@ class SetlistPlayerState extends ChangeNotifier {
     }
   }
 
-  Future play() async {
+  Future<void> _applyWindowsPlaybackWorkaroundIfNeeded({
+    required String reason,
+  }) async {
+    final manager = WindowsBluetoothAudioManager.instance;
+    if (!manager.isEnabled) return;
+    if (_workaroundInFlight) {
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} [$reason] workaround '
+        'already in flight; skipping',
+      );
+      return;
+    }
+
+    final isFirstPlay = !_hasEverPlayedCurrentTrack;
+    final pausedAt = _pausedAt;
+    int pauseMs = 0;
+    if (!isFirstPlay && pausedAt != null) {
+      pauseMs = DateTime.now().difference(pausedAt).inMilliseconds;
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} [$reason] pause '
+        'duration ${pauseMs}ms',
+      );
+    }
+    final isLongPauseResume =
+        !isFirstPlay && pausedAt != null && pauseMs > 8000;
+
+    if (!isFirstPlay && !isLongPauseResume) {
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} [$reason] no workaround '
+        'needed (firstPlay=$isFirstPlay longPauseResume=$isLongPauseResume '
+        'pauseMs=$pauseMs)',
+      );
+      return;
+    }
+
+    _workaroundInFlight = true;
+    try {
+      final device = NuxDeviceControl.instance().device;
+      final bleName = BLEMidiHandler.instance().connectedDevice?.name;
+      await manager.runBeforePlaybackStart<void>(
+        device: device,
+        connectedBleName: bleName,
+        reason: reason,
+        operation: () async {},
+      );
+    } catch (e) {
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} [$reason] workaround '
+        'failed but playback will continue: $e',
+      );
+    } finally {
+      _workaroundInFlight = false;
+    }
+  }
+
+  Future play({bool applyWorkaround = false}) async {
+    if (applyWorkaround) {
+      await _applyWindowsPlaybackWorkaroundIfNeeded(
+        reason: _hasEverPlayedCurrentTrack
+            ? 'jam-track-resume'
+            : 'jam-track-first-play',
+      );
+    }
     await _automation?.play();
+    _hasEverPlayedCurrentTrack = true;
+    _pausedAt = null;
     state = PlayerState.play;
     notifyListeners();
   }
 
   Future playPause() async {
     if (setlist == null) return;
-    if (_automation == null) await _openTrack(currentTrack);
-    await _automation?.playPause();
-    if (_automation!.player.playerState.playing == false) {
-      state = PlayerState.pause;
-    } else {
-      state = PlayerState.play;
+    if (_playPauseInFlight) return;
+    _playPauseInFlight = true;
+    try {
+      if (_automation == null) await _openTrack(currentTrack);
+
+      final isPlaying = _automation!.player.playerState.playing == true;
+      if (!isPlaying) {
+        // Starting or resuming playback.
+        await _applyWindowsPlaybackWorkaroundIfNeeded(
+          reason: _hasEverPlayedCurrentTrack
+              ? 'jam-track-resume'
+              : 'jam-track-first-play',
+        );
+        await _automation!.play();
+        _hasEverPlayedCurrentTrack = true;
+        _pausedAt = null;
+        state = PlayerState.play;
+      } else {
+        await _automation!.player.pause();
+        _pausedAt = DateTime.now();
+        debugPrint(
+          '${WindowsBluetoothAudioManager.logPrefix} [jam-track-pause] '
+          'pausedAt=$_pausedAt',
+        );
+        state = PlayerState.pause;
+      }
+      debugPrint(state.toString());
+      notifyListeners();
+    } finally {
+      _playPauseInFlight = false;
     }
-    debugPrint(state.toString());
-    notifyListeners();
   }
 
   Future stop() async {
     await _automation?.stop();
+    _pausedAt = DateTime.now();
     state = PlayerState.idle;
     notifyListeners();
   }
@@ -157,13 +255,16 @@ class SetlistPlayerState extends ChangeNotifier {
   }
 
   Future? closeTrack() {
+    _pausedAt = null;
+    _hasEverPlayedCurrentTrack = false;
     return _automation?.dispose();
   }
 
   void onTrackRemoved(String trackUuld) {
     if (setlist == null) return;
-    bool hasItem =
-        setlist!.items.any((element) => element.trackUuid == trackUuld);
+    bool hasItem = setlist!.items.any(
+      (element) => element.trackUuid == trackUuld,
+    );
     if (hasItem) {
       clear();
       notifyListeners();

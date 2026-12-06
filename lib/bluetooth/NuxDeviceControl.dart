@@ -12,6 +12,7 @@ import 'package:undo/undo.dart';
 import 'bleMidiHandler.dart';
 
 import 'ble_controllers/BLEController.dart';
+import '../platform/windows_bluetooth_audio_manager.dart';
 import 'devices/NuxConstants.dart';
 import 'devices/NuxDevice.dart';
 import 'devices/NuxMighty2040BT.dart';
@@ -29,7 +30,7 @@ enum DeviceConnectionState {
   connectionBegin,
   presetsLoaded,
   connectionComplete,
-  disconnected
+  disconnected,
 }
 
 class NuxDiagnosticData {
@@ -266,13 +267,17 @@ class NuxDeviceControl extends ChangeNotifier {
     _deviceInstances.add(NuxMightyLiteMk2(this));
 
     //make it read from config
-    String dev = SharedPrefs()
-        .getValue(SettingsKeys.device, _deviceInstances[0].productStringId);
+    String dev = SharedPrefs().getValue(
+      SettingsKeys.device,
+      _deviceInstances[0].productStringId,
+    );
 
     _device = getDeviceFromId(dev) ?? _deviceInstances[0];
 
     int ver = SharedPrefs().getValue(
-        SettingsKeys.deviceVersion, _device.getAvailableVersions() - 1);
+      SettingsKeys.deviceVersion,
+      _device.getAvailableVersions() - 1,
+    );
     _device.setFirmwareVersionByIndex(ver);
 
     updateDiagnosticsData(connected: false);
@@ -342,7 +347,7 @@ class NuxDeviceControl extends ChangeNotifier {
 
     _pendingConnectionId = id;
     try {
-      await _midiHandler.connectToDevice(device);
+      await connectAmpDevice(device);
     } catch (e) {
       debugPrint('NuxDeviceControl: connection attempt failed: $e');
     } finally {
@@ -352,6 +357,47 @@ class NuxDeviceControl extends ChangeNotifier {
         _pendingConnectionId = null;
       }
     }
+  }
+
+  /// Public BLE connect entry point used by UI and auto-connect.
+  ///
+  /// On Windows, when the workaround setting is enabled, this temporarily
+  /// disconnects the selected amp's Bluetooth audio endpoint before BLE connect
+  /// and restores it after connect success/failure only when it was connected
+  /// before this operation.
+  Future<void> connectAmpDevice(BLEDevice device) async {
+    final targetDevice = deviceFromBLEId(device.name);
+    final manager = WindowsBluetoothAudioManager.instance;
+    debugPrint(
+      '${WindowsBluetoothAudioManager.logPrefix} BLE connect requested '
+      'for ${device.name} (${device.id}); workaroundEnabled=${manager.isEnabled}',
+    );
+
+    if (!manager.isEnabled) {
+      await _midiHandler.connectToDevice(device);
+      return;
+    }
+
+    await manager.runWithTemporaryDisconnect<void>(
+      device: targetDevice,
+      connectedBleName: device.name,
+      reason: 'ble-connect:${device.name}',
+      restoreOnError: true,
+      operation: () async {
+        debugPrint(
+          '${WindowsBluetoothAudioManager.logPrefix} starting BLE connection to ${device.name}',
+        );
+        final connection = await _midiHandler.connectToDevice(device);
+        if (connection == null) {
+          throw StateError(
+            'BLE connection did not complete for ${device.name}',
+          );
+        }
+        debugPrint(
+          '${WindowsBluetoothAudioManager.logPrefix} BLE connection established for ${device.name}',
+        );
+      },
+    );
   }
 
   void _onConnect() {
@@ -398,8 +444,10 @@ class NuxDeviceControl extends ChangeNotifier {
   void onConnectionStepReady() {
     if (device.communication.isConnectionReady()) {
       if (device.batterySupport) {
-        batteryTimer =
-            Timer.periodic(const Duration(seconds: 15), _onBatteryTimer);
+        batteryTimer = Timer.periodic(
+          const Duration(seconds: 15),
+          _onBatteryTimer,
+        );
         _onBatteryTimer(null);
       }
       device.sendAmpLevel();
@@ -467,8 +515,9 @@ class NuxDeviceControl extends ChangeNotifier {
     Processor effect;
     int index;
 
-    effect =
-        preset.getEffectsForSlot(slot)[preset.getSelectedEffectForSlot(slot)];
+    effect = preset.getEffectsForSlot(
+      slot,
+    )[preset.getSelectedEffectForSlot(slot)];
     index = effect.nuxIndex;
 
     //check if preset switchable
@@ -586,14 +635,17 @@ class NuxDeviceControl extends ChangeNotifier {
     return msg;
   }
 
-  void updateDiagnosticsData(
-      {bool? connected, String? nuxPreset, bool includeJsonPreset = false}) {
+  void updateDiagnosticsData({
+    bool? connected,
+    String? nuxPreset,
+    bool includeJsonPreset = false,
+  }) {
     if (nuxPreset != null) diagData.lastNuxPreset = nuxPreset;
 
     diagData.device = "${_device.productName} ${_device.productVersion}";
     if (connected != null) diagData.connected = connected;
 
-/*
+    /*
     Sentry.configureScope((scope) {
       scope.setTag(
           "nuxDevice", "${_device.productName} ${_device.productVersion}");

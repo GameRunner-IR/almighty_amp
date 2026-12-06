@@ -12,6 +12,7 @@ import '../../bluetooth/bleMidiHandler.dart';
 import '../../bluetooth/ble_controllers/BLEController.dart';
 import '../../bluetooth/devices/NuxDevice.dart';
 import '../../bluetooth/devices/features/tuner.dart';
+import '../../platform/platformUtils.dart';
 import '../../platform/simpleSharedPrefs.dart';
 import '../mightierIcons.dart';
 import '../theme.dart';
@@ -94,8 +95,10 @@ class _SettingsState extends State<Settings> {
               children: [
                 SwitchListTile(
                   title: const Text("Keep Screen On"),
-                  value: SharedPrefs()
-                      .getValue(SettingsKeys.screenAlwaysOn, false),
+                  value: SharedPrefs().getValue(
+                    SettingsKeys.screenAlwaysOn,
+                    false,
+                  ),
                   onChanged: (val) {
                     setState(() {
                       WakelockPlus.toggle(enable: val);
@@ -103,27 +106,57 @@ class _SettingsState extends State<Settings> {
                     });
                   },
                 ),
+                if (PlatformUtils.isWindows)
+                  SwitchListTile(
+                    title: const Text("Bluetooth connectivity workaround"),
+                    subtitle: const Text(
+                      "Only enable if you have ble connection or audio playback problems",
+                    ),
+                    value: SharedPrefs().getValue(
+                      SettingsKeys.winBtAudioWorkaround,
+                      false,
+                    ),
+                    onChanged: (val) {
+                      setState(() {
+                        SharedPrefs().setValue(
+                          SettingsKeys.winBtAudioWorkaround,
+                          val,
+                        );
+                      });
+                    },
+                  ),
                 ListTile(
                   title: const Text("Delay Time Unit"),
-                  subtitle: Text(_timeUnit[SharedPrefs()
-                      .getValue(SettingsKeys.timeUnit, TimeUnit.BPM.index)]),
+                  subtitle: Text(
+                    _timeUnit[SharedPrefs().getValue(
+                      SettingsKeys.timeUnit,
+                      TimeUnit.BPM.index,
+                    )],
+                  ),
                   trailing: const Icon(Icons.keyboard_arrow_right),
                   onTap: () {
-                    var dialog = AlertDialogs.showOptionDialog(context,
-                        confirmButton: "OK",
-                        cancelButton: "Cancel",
-                        title: "Delay Time Unit",
-                        confirmColor: Theme.of(context).hintColor,
-                        value: SharedPrefs().getValue(
-                            SettingsKeys.timeUnit, TimeUnit.BPM.index),
-                        options: _timeUnit, onConfirm: (changed, newValue) {
-                      if (changed) {
-                        setState(() {
-                          SharedPrefs()
-                              .setValue(SettingsKeys.timeUnit, newValue);
-                        });
-                      }
-                    });
+                    var dialog = AlertDialogs.showOptionDialog(
+                      context,
+                      confirmButton: "OK",
+                      cancelButton: "Cancel",
+                      title: "Delay Time Unit",
+                      confirmColor: Theme.of(context).hintColor,
+                      value: SharedPrefs().getValue(
+                        SettingsKeys.timeUnit,
+                        TimeUnit.BPM.index,
+                      ),
+                      options: _timeUnit,
+                      onConfirm: (changed, newValue) {
+                        if (changed) {
+                          setState(() {
+                            SharedPrefs().setValue(
+                              SettingsKeys.timeUnit,
+                              newValue,
+                            );
+                          });
+                        }
+                      },
+                    );
                     showDialog(
                       context: context,
                       builder: (BuildContext context) => dialog,
@@ -136,19 +169,21 @@ class _SettingsState extends State<Settings> {
                   subtitle: Text(device.productName),
                   trailing: const Icon(Icons.keyboard_arrow_right),
                   onTap: () {
-                    var dialog = AlertDialogs.showOptionDialog(context,
-                        confirmButton: "OK",
-                        cancelButton: "Cancel",
-                        title: "Select Device",
-                        confirmColor: Theme.of(context).hintColor,
-                        value: NuxDeviceControl.instance().deviceIndex,
-                        options: NuxDeviceControl.instance().deviceNameList,
-                        onConfirm: (changed, newValue) {
-                      if (changed) {
-                        NuxDeviceControl.instance().deviceIndex = newValue;
-                        setState(() {});
-                      }
-                    });
+                    var dialog = AlertDialogs.showOptionDialog(
+                      context,
+                      confirmButton: "OK",
+                      cancelButton: "Cancel",
+                      title: "Select Device",
+                      confirmColor: Theme.of(context).hintColor,
+                      value: NuxDeviceControl.instance().deviceIndex,
+                      options: NuxDeviceControl.instance().deviceNameList,
+                      onConfirm: (changed, newValue) {
+                        if (changed) {
+                          NuxDeviceControl.instance().deviceIndex = newValue;
+                          setState(() {});
+                        }
+                      },
+                    );
                     showDialog(
                       context: context,
                       builder: (BuildContext context) => dialog,
@@ -160,25 +195,27 @@ class _SettingsState extends State<Settings> {
                     enabled: !device.deviceControl.isConnected,
                     title: const Text("Firmware Version"),
                     subtitle: Text(
-                        device.getProductNameVersion(device.productVersion)),
+                      device.getProductNameVersion(device.productVersion),
+                    ),
                     trailing: const Icon(Icons.keyboard_arrow_right),
                     onTap: () {
-                      var dialog = AlertDialogs.showOptionDialog(context,
-                          confirmButton: "OK",
-                          cancelButton: "Cancel",
-                          title: "Select Version",
-                          confirmColor: Theme.of(context).hintColor,
-                          value:
-                              NuxDeviceControl.instance().deviceFirmwareVersion,
-                          options:
-                              NuxDeviceControl.instance().deviceVersionsList,
-                          onConfirm: (changed, newValue) {
-                        if (changed) {
-                          NuxDeviceControl.instance().deviceFirmwareVersion =
-                              newValue;
-                          setState(() {});
-                        }
-                      });
+                      var dialog = AlertDialogs.showOptionDialog(
+                        context,
+                        confirmButton: "OK",
+                        cancelButton: "Cancel",
+                        title: "Select Version",
+                        confirmColor: Theme.of(context).hintColor,
+                        value:
+                            NuxDeviceControl.instance().deviceFirmwareVersion,
+                        options: NuxDeviceControl.instance().deviceVersionsList,
+                        onConfirm: (changed, newValue) {
+                          if (changed) {
+                            NuxDeviceControl.instance().deviceFirmwareVersion =
+                                newValue;
+                            setState(() {});
+                          }
+                        },
+                      );
                       showDialog(
                         context: context,
                         builder: (BuildContext context) => dialog,
@@ -188,17 +225,20 @@ class _SettingsState extends State<Settings> {
                 //Automatically set matching cabinet when changing an amp
                 if (device.showMatchingCabinetsSetting)
                   CheckboxListTile(
-                      title: const Text("Set matching cabinets automatically"),
-                      value:
-                          SharedPrefs().getInt(SettingsKeys.changeCabs, 1) != 0,
-                      onChanged: (value) {
-                        setState(() {
-                          if (value != null) {
-                            SharedPrefs()
-                                .setInt(SettingsKeys.changeCabs, value ? 1 : 0);
-                          }
-                        });
-                      }),
+                    title: const Text("Set matching cabinets automatically"),
+                    value:
+                        SharedPrefs().getInt(SettingsKeys.changeCabs, 1) != 0,
+                    onChanged: (value) {
+                      setState(() {
+                        if (value != null) {
+                          SharedPrefs().setInt(
+                            SettingsKeys.changeCabs,
+                            value ? 1 : 0,
+                          );
+                        }
+                      });
+                    },
+                  ),
                 const Divider(),
                 if (device.deviceControl.isConnected &&
                     device is Tuner &&
@@ -208,21 +248,26 @@ class _SettingsState extends State<Settings> {
                     title: const Text("Tuner"),
                     trailing: const Icon(Icons.keyboard_arrow_right),
                     onTap: () {
-                      Navigator.of(context).push(MaterialPageRoute(
-                          builder: (context) => TunerPage(
-                                device: device,
-                              )));
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => TunerPage(device: device),
+                        ),
+                      );
                     },
                   ),
                 device.getSettingsWidget(),
                 ListTile(
                   title: const Text("Remote Control"),
-                  subtitle:
-                      const Text("Use a MIDI/HID device to control the amp"),
+                  subtitle: const Text(
+                    "Use a MIDI/HID device to control the amp",
+                  ),
                   trailing: const Icon(Icons.keyboard_arrow_right),
                   onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                        builder: (context) => const MidiControllers()));
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => const MidiControllers(),
+                      ),
+                    );
                   },
                 ),
               ],
@@ -230,68 +275,69 @@ class _SettingsState extends State<Settings> {
           ),
           if (midiHandler.permissionGranted)
             StreamBuilder<MidiSetupStatus>(
-                stream: midiHandler.status,
-                builder: (BuildContext context, snapshot) {
-                  return StreamBuilder<bool>(
-                      builder: (BuildContext context, snapshot) {
-                        var btOn = midiHandler.bleState == BleState.on;
-                        if (!btOn) {
-                          return const ListTile(
-                            title: Text("Please, turn Bluetooth on!"),
-                          );
-                        }
-                        bool scanning = midiHandler.isScanning;
-                        bool connected =
-                            NuxDeviceControl.instance().isConnected;
+              stream: midiHandler.status,
+              builder: (BuildContext context, snapshot) {
+                return StreamBuilder<bool>(
+                  builder: (BuildContext context, snapshot) {
+                    var btOn = midiHandler.bleState == BleState.on;
+                    if (!btOn) {
+                      return const ListTile(
+                        title: Text("Please, turn Bluetooth on!"),
+                      );
+                    }
+                    bool scanning = midiHandler.isScanning;
+                    bool connected = NuxDeviceControl.instance().isConnected;
 
-                        return Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                    border:
-                                        Border.all(color: AppColors.outline),
-                                    borderRadius: BorderRadius.circular(12)),
-                                height: 150,
-                                child: DeviceList(),
-                              ),
+                    return Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: AppColors.outline),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                ElevatedButton(
-                                  onPressed: connected || scanning
-                                      ? null
-                                      : () {
-                                          midiHandler.startScanning(true);
-                                        },
-                                  child: const Text("Scan"),
-                                ),
-                                ElevatedButton(
-                                  onPressed: connected || !scanning
-                                      ? null
-                                      : () {
-                                          midiHandler.stopScanning();
-                                        },
-                                  child: const Text("Stop Scanning"),
-                                ),
-                                ElevatedButton(
-                                  onPressed: !connected
-                                      ? null
-                                      : () {
-                                          midiHandler.disconnectDevice();
-                                          setState(() {});
-                                        },
-                                  child: const Text("Disconnect"),
-                                ),
-                              ],
-                            )
+                            height: 150,
+                            child: DeviceList(),
+                          ),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            ElevatedButton(
+                              onPressed: connected || scanning
+                                  ? null
+                                  : () {
+                                      midiHandler.startScanning(true);
+                                    },
+                              child: const Text("Scan"),
+                            ),
+                            ElevatedButton(
+                              onPressed: connected || !scanning
+                                  ? null
+                                  : () {
+                                      midiHandler.stopScanning();
+                                    },
+                              child: const Text("Stop Scanning"),
+                            ),
+                            ElevatedButton(
+                              onPressed: !connected
+                                  ? null
+                                  : () {
+                                      midiHandler.disconnectDevice();
+                                      setState(() {});
+                                    },
+                              child: const Text("Disconnect"),
+                            ),
                           ],
-                        );
-                      },
-                      stream: midiHandler.isScanningStream);
-                }),
+                        ),
+                      ],
+                    );
+                  },
+                  stream: midiHandler.isScanningStream,
+                );
+              },
+            ),
           if (!midiHandler.permissionGranted)
             ListTile(
               title: const Text(
@@ -310,8 +356,11 @@ class _SettingsState extends State<Settings> {
             title: const Text("Advanced Settings"),
             trailing: const Icon(Icons.keyboard_arrow_right),
             onTap: () {
-              Navigator.of(context).push(MaterialPageRoute(
-                  builder: (context) => const AdvancedSettings()));
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const AdvancedSettings(),
+                ),
+              );
             },
           ),
           ListTile(
@@ -328,24 +377,31 @@ class _SettingsState extends State<Settings> {
           ),
           if (Settings.devMode)
             ElevatedButton(
-                onPressed: () => device.communication.fillTestData(),
-                child: const Text("Fill test data")),
+              onPressed: () => device.communication.fillTestData(),
+              child: const Text("Fill test data"),
+            ),
           if (Settings.devMode)
             ListTile(
-                title: const Text("Debug Console"),
-                trailing: const Icon(Icons.keyboard_arrow_right),
-                onTap: () {
-                  Navigator.of(context).push(MaterialPageRoute(
-                      builder: (context) => const DebugConsole()));
-                }),
+              title: const Text("Debug Console"),
+              trailing: const Icon(Icons.keyboard_arrow_right),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (context) => const DebugConsole()),
+                );
+              },
+            ),
           if (Settings.devMode)
             ListTile(
-                title: const Text("MIDI Commands Utility"),
-                trailing: const Icon(Icons.keyboard_arrow_right),
-                onTap: () {
-                  Navigator.of(context).push(MaterialPageRoute(
-                      builder: (context) => const DeveloperPage()));
-                }),
+              title: const Text("MIDI Commands Utility"),
+              trailing: const Icon(Icons.keyboard_arrow_right),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const DeveloperPage(),
+                  ),
+                );
+              },
+            ),
           // ListTile(
           //   title: Text("More Info"),
           //   onTap: () {

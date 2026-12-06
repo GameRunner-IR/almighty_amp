@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:almighty_amp/UI/pages/DebugConsolePage.dart';
 import 'package:almighty_amp/platform/presetsStorage.dart';
+import 'package:almighty_amp/platform/midi_banks_storage.dart';
 import 'package:almighty_amp/platform/simpleSharedPrefs.dart';
 import 'package:almighty_amp/platform/window_close_handler.dart';
 
@@ -34,7 +35,8 @@ void main() {
 
     prefs.waitLoading().then((value) {
       PresetsStorage storage = PresetsStorage();
-      storage.init().then((value) => mainRunApp());
+      MidiBanksStorage banks = MidiBanksStorage();
+      Future.wait([storage.init(), banks.init()]).then((_) => mainRunApp());
     });
   }, zoneSpecification: ZoneSpecification(
       print: (Zone self, ZoneDelegate parent, Zone zone, String line) {

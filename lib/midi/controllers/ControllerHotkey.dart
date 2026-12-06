@@ -32,6 +32,9 @@ class ControllerHotkey {
   //whether to invert knob/slider style value
   bool invertSlider;
 
+  // Optional payload for PresetByUuid hotkeys.
+  String? presetUuid;
+
   final Function(HotkeyControl) onHotkeyReceived;
 
   NuxDevice? _cachedDevice;
@@ -46,7 +49,8 @@ class ControllerHotkey {
       required this.subIndex,
       required this.hotkeyCode,
       required this.hotkeyName,
-      required this.invertSlider});
+      required this.invertSlider,
+      this.presetUuid});
 
   execute(int? value) {
     var device = NuxDeviceControl().device;
@@ -74,6 +78,55 @@ class ControllerHotkey {
         device.setSelectedChannel(index,
             notifyBT: true, sendFullPreset: false, notifyUI: true);
         device.selectedPatch.setupPresetFromNuxData();
+        break;
+      case HotkeyControl.PreviousProScene:
+        if (device.proScenesCount > 1) {
+          var scene = device.selectedProScene - 1;
+          if (scene < 0) scene = device.proScenesCount - 1;
+          device.setSelectedProScene(scene, notifyBT: true, notifyUI: true);
+        }
+        break;
+      case HotkeyControl.NextProScene:
+        if (device.proScenesCount > 1) {
+          var scene = device.selectedProScene + 1;
+          if (scene >= device.proScenesCount) scene = 0;
+          device.setSelectedProScene(scene, notifyBT: true, notifyUI: true);
+        }
+        break;
+      case HotkeyControl.ChannelByIndexScene:
+        {
+          final targetPreset = index.clamp(0, device.channelsCount - 1);
+          final targetScene = subIndex.clamp(0, device.proScenesCount - 1);
+          final presetChanging = device.selectedChannel != targetPreset;
+          // When the physical preset changes, MKII resets to scene 1.
+          // Avoid an extra BT program change when the final target scene is not 1.
+          device.setSelectedChannel(targetPreset,
+              notifyBT: !(presetChanging && targetScene != 0),
+              sendFullPreset: false,
+              notifyUI: false);
+          if (device.proScenesCount > 1) {
+            if (device.selectedProScene == targetScene) {
+              device.selectedPatch.setupPresetFromNuxData();
+              if (device.deviceControl.isConnected) device.sendAmpLevel();
+              device.deviceControl.forceNotifyListeners();
+            } else {
+              device.setSelectedProScene(targetScene,
+                  notifyBT: true, notifyUI: true);
+            }
+          } else {
+            device.selectedPatch.setupPresetFromNuxData();
+            if (device.deviceControl.isConnected) device.sendAmpLevel();
+            device.deviceControl.forceNotifyListeners();
+          }
+        }
+        break;
+      case HotkeyControl.PresetByUuid:
+        if (presetUuid != null && presetUuid!.isNotEmpty) {
+          final preset = PresetsStorage().findPresetByUuid(presetUuid!);
+          if (preset != null && device.isPresetSupported(preset)) {
+            device.presetFromJson(preset, null);
+          }
+        }
         break;
       case HotkeyControl.EffectSlotEnable:
         var p = device.selectedPatch;
@@ -407,6 +460,7 @@ class ControllerHotkey {
     data["index"] = index;
     data["subIndex"] = subIndex;
     data["invert"] = invertSlider;
+    if (presetUuid != null) data["presetUuid"] = presetUuid;
     return data;
   }
 
@@ -419,6 +473,7 @@ class ControllerHotkey {
         index: json["index"],
         subIndex: json["subIndex"],
         invertSlider: json["invert"] ?? false,
+        presetUuid: json["presetUuid"] as String?,
         onHotkeyReceived: onReceived);
     return hk;
   }

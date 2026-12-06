@@ -7,7 +7,9 @@ import 'package:almighty_amp/bluetooth/devices/effects/Processor.dart';
 import 'package:almighty_amp/midi/ControllerConstants.dart';
 import 'package:almighty_amp/midi/MidiControllerManager.dart';
 import 'package:almighty_amp/midi/controllers/MidiController.dart';
+import 'package:almighty_amp/platform/presetsStorage.dart';
 import '../theme.dart';
+import '../widgets/presets/preset_list/presetList.dart';
 
 class HotkeysSetup extends StatefulWidget {
   final MidiController controller;
@@ -23,13 +25,14 @@ class HotkeysSetup extends StatefulWidget {
 class _HotkeysSetupState extends State<HotkeysSetup> {
   Widget buildWidget(String name, IconData? icon, Color? color,
       HotkeyControl ctrl, int ctrlIndex, int ctrlSubIndex, bool sliderMode,
-      {Function()? infoButton}) {
+      {Function()? infoButton, String? presetUuid, VoidCallback? onDelete}) {
     //sliders are not enabled in hid mode
     bool enabled =
         !(sliderMode && widget.controller.type == ControllerType.Hid);
     Widget trailing;
-    var hk =
-        widget.controller.getHotkeyByFunction(ctrl, ctrlIndex, ctrlSubIndex);
+    var hk = widget.controller.getHotkeyByFunction(
+        ctrl, ctrlIndex, ctrlSubIndex,
+        presetUuid: presetUuid);
     String key = hk == null ? "None" : hk.hotkeyName;
     if (infoButton == null) {
       trailing = Text(key);
@@ -46,10 +49,16 @@ class _HotkeysSetupState extends State<HotkeysSetup> {
 
     return ListTile(
         enabled: enabled,
-        leading: Icon(
-          icon,
-          color: color,
-        ),
+        leading: onDelete != null
+            ? IconButton(
+                icon: const Icon(Icons.delete, color: Colors.red),
+                tooltip: 'Delete',
+                onPressed: onDelete,
+              )
+            : Icon(
+                icon,
+                color: color,
+              ),
         minLeadingWidth: 0,
         onTap: () {
           showDialog(
@@ -61,6 +70,7 @@ class _HotkeysSetupState extends State<HotkeysSetup> {
                 ctrl: ctrl,
                 ctrlIndex: ctrlIndex,
                 ctrlSubIndex: ctrlSubIndex,
+                presetUuid: presetUuid,
                 sliderMode: sliderMode),
           ).then((value) {
             MidiControllerManager().cancelOnDataOverride();
@@ -74,16 +84,55 @@ class _HotkeysSetupState extends State<HotkeysSetup> {
 
   List<Widget> _buildChannelWidgets() {
     List<Widget> widgets = [];
+    final device = NuxDeviceControl.instance().device;
+    final hasProScenes = device.proScenesCount > 1;
+
     widgets.add(buildWidget("Previous Channel", Icons.keyboard_arrow_left, null,
         HotkeyControl.PreviousChannel, 0, 0, false));
     widgets.add(buildWidget("Next Channel", Icons.keyboard_arrow_right, null,
         HotkeyControl.NextChannel, 0, 0, false));
 
-    var colors =
-        NuxDeviceControl.instance().device.presets[0].channelColorsList;
-    for (int i = 0; i < NuxDeviceControl.instance().device.channelsCount; i++) {
-      widgets.add(buildWidget("Channel ${i + 1}", Icons.circle, colors[i],
-          HotkeyControl.ChannelByIndex, i, 0, false));
+    if (hasProScenes) {
+      widgets.add(buildWidget("Previous Pro Scene", Icons.chevron_left, null,
+          HotkeyControl.PreviousProScene, 0, 0, false));
+      widgets.add(buildWidget("Next Pro Scene", Icons.chevron_right, null,
+          HotkeyControl.NextProScene, 0, 0, false));
+
+      final sceneHotkeys = widget.controller
+          .getHotkeysByControl(HotkeyControl.ChannelByIndexScene);
+      sceneHotkeys.sort((a, b) {
+        final c = a.index.compareTo(b.index);
+        if (c != 0) return c;
+        return a.subIndex.compareTo(b.subIndex);
+      });
+      for (final hk in sceneHotkeys) {
+        final colors = device.presets[0].channelColorsList;
+        final color = hk.index < colors.length ? colors[hk.index] : null;
+        widgets.add(buildWidget(
+            "Channel ${hk.index + 1} / Scene ${hk.subIndex + 1}",
+            Icons.grid_view,
+            color,
+            HotkeyControl.ChannelByIndexScene,
+            hk.index,
+            hk.subIndex,
+            false, onDelete: () {
+          widget.controller.removeHotkeyByFunction(
+              HotkeyControl.ChannelByIndexScene, hk.index, hk.subIndex);
+          MidiControllerManager().saveConfig();
+          setState(() {});
+        }));
+      }
+      widgets.add(ListTile(
+        leading: const Icon(Icons.add),
+        title: const Text("Add a channel hotkey"),
+        onTap: _addChannelSceneHotkey,
+      ));
+    } else {
+      final colors = device.presets[0].channelColorsList;
+      for (int i = 0; i < device.channelsCount; i++) {
+        widgets.add(buildWidget("Channel ${i + 1}", Icons.circle, colors[i],
+            HotkeyControl.ChannelByIndex, i, 0, false));
+      }
     }
 
     widgets.add(buildWidget("Previous Preset", Icons.keyboard_double_arrow_up,
@@ -106,7 +155,173 @@ class _HotkeysSetupState extends State<HotkeysSetup> {
         0,
         0,
         false));
+
+    final presetHotkeys =
+        widget.controller.getHotkeysByControl(HotkeyControl.PresetByUuid);
+    for (final hk in presetHotkeys) {
+      final uuid = hk.presetUuid ?? "";
+      final preset =
+          uuid.isNotEmpty ? PresetsStorage().findPresetByUuid(uuid) : null;
+      final name = preset != null
+          ? (preset["name"]?.toString() ?? hk.hotkeyName)
+          : hk.hotkeyName;
+      widgets.add(buildWidget(
+        name.isNotEmpty ? name : "Missing preset",
+        Icons.bookmark,
+        null,
+        HotkeyControl.PresetByUuid,
+        0,
+        0,
+        false,
+        presetUuid: uuid,
+        onDelete: () {
+          widget.controller.removeHotkeyByFunction(
+              HotkeyControl.PresetByUuid, 0, 0,
+              presetUuid: uuid);
+          MidiControllerManager().saveConfig();
+          setState(() {});
+        },
+      ));
+    }
+    widgets.add(ListTile(
+      leading: const Icon(Icons.add),
+      title: const Text("Add a preset hotkey"),
+      onTap: _addPresetHotkey,
+    ));
     return widgets;
+  }
+
+  Future<void> _addChannelSceneHotkey() async {
+    final device = NuxDeviceControl.instance().device;
+    int channel = device.selectedChannel;
+    int scene = device.selectedProScene;
+    final result = await showDialog<Map<String, int>>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text("Select Channel & Pro Scene"),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<int>(
+                  value: channel,
+                  decoration: const InputDecoration(labelText: "Channel"),
+                  items: List.generate(
+                    device.channelsCount,
+                    (i) => DropdownMenuItem(
+                      value: i,
+                      child: Text("Channel ${i + 1}"),
+                    ),
+                  ),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setDialogState(() => channel = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  value: scene,
+                  decoration: const InputDecoration(labelText: "Pro Scene"),
+                  items: List.generate(
+                    device.proScenesCount,
+                    (i) => DropdownMenuItem(
+                      value: i,
+                      child: Text("Scene ${i + 1}"),
+                    ),
+                  ),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setDialogState(() => scene = v);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text("Cancel"),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context)
+                    .pop({"channel": channel, "scene": scene}),
+                child: const Text("Next"),
+              ),
+            ],
+          );
+        });
+      },
+    );
+    if (result == null || !mounted) return;
+    final ch = result["channel"]!;
+    final sc = result["scene"]!;
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) => HotkeyInputDialog().buildDialog(
+        context,
+        hotkeyName: "Channel ${ch + 1} / Scene ${sc + 1}",
+        midiController: widget.controller,
+        ctrl: HotkeyControl.ChannelByIndexScene,
+        ctrlIndex: ch,
+        ctrlSubIndex: sc,
+        sliderMode: false,
+      ),
+    );
+    MidiControllerManager().cancelOnDataOverride();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _addPresetHotkey() async {
+    Map<String, dynamic>? selected;
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          contentPadding: EdgeInsets.zero,
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Select preset"),
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 420,
+            height: 520,
+            child: PresetList(
+              simplified: true,
+              noneSelected: true,
+              onTap: (preset) {
+                selected = Map<String, dynamic>.from(preset as Map);
+                Navigator.of(context).pop();
+              },
+            ),
+          ),
+        );
+      },
+    );
+    if (selected == null || !mounted) return;
+    final uuid = selected!["uuid"]?.toString() ?? "";
+    final name = selected!["name"]?.toString() ?? "Preset";
+    if (uuid.isEmpty) return;
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) => HotkeyInputDialog().buildDialog(
+        context,
+        hotkeyName: name,
+        midiController: widget.controller,
+        ctrl: HotkeyControl.PresetByUuid,
+        ctrlIndex: 0,
+        ctrlSubIndex: 0,
+        presetUuid: uuid,
+        sliderMode: false,
+      ),
+    );
+    MidiControllerManager().cancelOnDataOverride();
+    if (mounted) setState(() {});
   }
 
   List<Widget> _buildEffectsWidgets() {

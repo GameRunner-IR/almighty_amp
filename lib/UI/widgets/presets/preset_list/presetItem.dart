@@ -13,6 +13,7 @@ class PresetItem extends StatelessWidget {
   final Map<String, dynamic> item;
   final NuxDevice device;
   final bool simplified;
+  final bool forceNotSelected;
   final bool hideNotApplicable;
   final void Function()? onTap;
   final void Function(PresetItemActions, Map<String, dynamic>)? onPopupMenuTap;
@@ -22,6 +23,7 @@ class PresetItem extends StatelessWidget {
       required this.item,
       required this.device,
       required this.simplified,
+      this.forceNotSelected = false,
       this.onTap,
       this.onPopupMenuTap,
       required this.hideNotApplicable})
@@ -108,7 +110,8 @@ class PresetItem extends StatelessWidget {
     enabled = item["product_id"] == device.presetClass;
 
     if (!enabled && hideNotApplicable) return const SizedBox.shrink();
-    bool selected = item["uuid"] == device.deviceControl.presetUUID;
+    bool selected =
+        !forceNotSelected && item["uuid"] == device.deviceControl.presetUUID;
     bool newItem = item.containsKey("new");
 
     var dev = NuxDeviceControl.instance()
@@ -156,9 +159,8 @@ class PresetItem extends StatelessWidget {
             decoration: BoxDecoration(
                 border: Border.all(color: color, width: 1.5),
                 borderRadius: const BorderRadius.all(Radius.circular(5)),
-                boxShadow: lit
-                    ? Neon.glow(color, alpha: 0.58, blur: 12)
-                    : null),
+                boxShadow:
+                    lit ? Neon.glow(color, alpha: 0.58, blur: 12) : null),
             width: 45,
             height: 45,
             child: Stack(

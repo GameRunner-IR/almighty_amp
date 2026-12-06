@@ -17,6 +17,7 @@ class HotkeyInputDialog {
   late HotkeyControl _control;
   late int _index;
   late int _subindex;
+  String? _presetUuid;
   bool _sliderMode = false;
 
   //slider mode vars
@@ -36,13 +37,29 @@ class HotkeyInputDialog {
         }
       } while (_control == HotkeyControl.ParameterSet);
       _midiController.assignHotkey(
-          _control, _index, _subindex, _hotkeyCode!, controller.text, _invert);
+          _control, _index, _subindex, _hotkeyCode!, controller.text, _invert,
+          presetUuid: _presetUuid);
       MidiControllerManager().saveConfig();
     } else {
-      _midiController.removeHotkeyByFunction(_control, _index, _subindex);
-      MidiControllerManager().saveConfig();
+      // No new key was captured. Keep existing binding (don't delete on plain OK).
+      final existing = _midiController.getHotkeyByFunction(
+          _control, _index, _subindex,
+          presetUuid: _presetUuid);
+      if (existing != null) {
+        existing.hotkeyName = controller.text;
+        existing.presetUuid = _presetUuid ?? existing.presetUuid;
+        existing.invertSlider = _invert;
+        MidiControllerManager().saveConfig();
+      }
     }
 
+    Navigator.of(_context).pop();
+  }
+
+  void _clearHotkey() {
+    _midiController.removeHotkeyByFunction(_control, _index, _subindex,
+        presetUuid: _presetUuid);
+    MidiControllerManager().saveConfig();
     Navigator.of(_context).pop();
   }
 
@@ -74,15 +91,18 @@ class HotkeyInputDialog {
       required int ctrlIndex,
       required int ctrlSubIndex,
       required String hotkeyName,
-      required bool sliderMode}) {
+      required bool sliderMode,
+      String? presetUuid}) {
     _midiController = midiController;
     _context = context;
     _control = ctrl;
     _index = ctrlIndex;
     _subindex = ctrlSubIndex;
+    _presetUuid = presetUuid;
     _sliderMode = sliderMode;
 
-    var hk = _midiController.getHotkeyByFunction(ctrl, ctrlIndex, ctrlSubIndex);
+    var hk = _midiController.getHotkeyByFunction(ctrl, ctrlIndex, ctrlSubIndex,
+        presetUuid: presetUuid);
 
     controller = TextEditingController(text: hk == null ? None : hk.hotkeyName);
     _invert = hk?.invertSlider ?? false;
@@ -138,12 +158,7 @@ class HotkeyInputDialog {
             )
           ]),
           actions: [
-            TextButton(
-                onPressed: () {
-                  controller.text = None;
-                  _hotkeyCode = null;
-                },
-                child: const Text("Clear")),
+            TextButton(onPressed: _clearHotkey, child: const Text("Clear")),
             TextButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text("Cancel")),

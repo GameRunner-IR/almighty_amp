@@ -11,6 +11,7 @@ import 'package:path/path.dart' as path;
 
 import '../bluetooth/ble_controllers/BLEController.dart';
 import '../platform/platformUtils.dart';
+import '../platform/midi_banks_storage.dart';
 import 'BleMidiManager.dart';
 import 'ControllerConstants.dart';
 import 'controllers/MidiController.dart';
@@ -227,6 +228,9 @@ class MidiControllerManager extends ChangeNotifier {
     } else {
       //execute function
       var hk = ctrl.getHotkeyByCode(code, false);
+      final handled =
+          MidiBanksStorage().handleHotkey(ctrl, code, hk, sliderValue);
+      if (handled) return;
       hk?.execute(sliderValue);
     }
   }

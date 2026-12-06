@@ -20,15 +20,18 @@ import '../trackEventsBlockInfo.dart';
 import '../../../theme.dart';
 import 'presetListMethods.dart';
 import 'presets_popup_menus.dart';
+import 'midiBanksPanel.dart';
 
 class PresetList extends StatefulWidget {
   final void Function(dynamic)? onTap;
   final bool simplified;
+  final bool noneSelected;
   final TabVisibilityEventHandler? visibilityEventHandler;
   const PresetList(
       {Key? key,
       this.onTap,
       this.simplified = false,
+      this.noneSelected = false,
       this.visibilityEventHandler})
       : super(key: key);
 
@@ -42,6 +45,7 @@ class _PresetListState extends State<PresetList>
   List<dynamic> get _lists => PresetsStorage().presetsData;
   Map<String, NuxDevice> devices = <String, NuxDevice>{};
   bool _showSearch = false;
+  bool _showMidiBanks = false;
   final TextEditingController _searchText = TextEditingController(text: "");
   late ScrollController _scrollController;
 
@@ -133,33 +137,48 @@ class _PresetListState extends State<PresetList>
       );
     } else if (!widget.simplified) {
       return ListTile(
-        // shape: RoundedRectangleBorder(
-        //     borderRadius: BorderRadius.circular(20),
-        //     side: BorderSide(color: Colors.grey)),
-        contentPadding: const EdgeInsets.only(left: 16, right: 0),
-        title: const Text("Presets"),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            /*if (kDebugMode)
-              IconButton(
-                  onPressed: _openToneShare,
-                  icon: const Icon(
-                    Icons.cloud_download,
-                    size: 28,
-                  )),*/
-            IconButton(
-                onPressed: () {
-                  _showSearch = true;
-                  setState(() {});
-                },
-                icon: const Icon(
-                  Icons.search,
-                  size: 28,
-                )),
-            _mainPopupMenu()
-          ],
+        contentPadding: const EdgeInsets.only(left: 8, right: 0),
+        title: Align(
+          alignment: Alignment.centerLeft,
+          child: ToggleButtons(
+            isSelected: [_showMidiBanks == false, _showMidiBanks == true],
+            borderRadius: BorderRadius.circular(6),
+            constraints: const BoxConstraints(minHeight: 36, minWidth: 96),
+            onPressed: (index) {
+              setState(() {
+                _showMidiBanks = index == 1;
+                if (_showMidiBanks) _showSearch = false;
+              });
+            },
+            children: const [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text("Presets"),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text("MIDI Banks"),
+              ),
+            ],
+          ),
         ),
+        trailing: _showMidiBanks
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                      onPressed: () {
+                        _showSearch = true;
+                        setState(() {});
+                      },
+                      icon: const Icon(
+                        Icons.search,
+                        size: 28,
+                      )),
+                  _mainPopupMenu()
+                ],
+              ),
       );
     }
     return null;
@@ -300,6 +319,18 @@ class _PresetListState extends State<PresetList>
     Widget? header = _createHeader();
 
     if (widget.simplified) return _createPresetTreeSimple(hideNonApplicable);
+
+    if (_showMidiBanks && !_showSearch) {
+      return SafeArea(
+        child: Column(
+          children: [
+            if (header != null) header,
+            const Expanded(child: MidiBanksPanel()),
+          ],
+        ),
+      );
+    }
+
     Widget ui;
     if (_searchText.text.isEmpty) {
       ui = _createPresetTree(header, hideNonApplicable);
@@ -367,6 +398,7 @@ class _PresetListState extends State<PresetList>
   Widget _presetWidget(Map<String, dynamic> item, bool hideNonApplicable) {
     return PresetWidget(
         simplified: widget.simplified,
+        noneSelected: widget.noneSelected,
         device: device,
         hideNonApplicable: hideNonApplicable,
         onTap: widget.onTap,

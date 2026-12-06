@@ -48,6 +48,10 @@ enum HotkeyControl {
   NextPresetGlobal,
   PreviousPresetCategory,
   NextPresetCategory,
+  PreviousProScene,
+  NextProScene,
+  ChannelByIndexScene,
+  PresetByUuid,
   ToggleTuner
 }
 
@@ -97,6 +101,10 @@ extension HotkeyLabel on HotkeyControl {
       case HotkeyControl.JamTracksABRepeat:
         return "A-B Repeat";
 
+      case HotkeyControl.PreviousProScene:
+        return "Previous Pro Scene";
+      case HotkeyControl.NextProScene:
+        return "Next Pro Scene";
       case HotkeyControl.ToggleTuner:
         return "Toggle Tuner";
       default:
@@ -146,6 +154,10 @@ extension HotkeyLabel on HotkeyControl {
         return Icons.fast_forward;
       case HotkeyControl.JamTracksABRepeat:
         return Icons.repeat;
+      case HotkeyControl.PreviousProScene:
+        return Icons.chevron_left;
+      case HotkeyControl.NextProScene:
+        return Icons.chevron_right;
       case HotkeyControl.ToggleTuner:
         return MightierIcons.tuner;
       default:

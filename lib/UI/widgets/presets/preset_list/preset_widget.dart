@@ -13,6 +13,7 @@ import 'presets_popup_menus.dart';
 
 class PresetWidget extends StatefulWidget {
   final bool simplified;
+  final bool noneSelected;
   final NuxDevice device;
   final bool hideNonApplicable;
   final Map<String, dynamic> preset;
@@ -21,6 +22,7 @@ class PresetWidget extends StatefulWidget {
   const PresetWidget(
       {super.key,
       required this.simplified,
+      this.noneSelected = false,
       required this.device,
       required this.hideNonApplicable,
       required this.preset,
@@ -37,6 +39,7 @@ class _PresetWidgetState extends State<PresetWidget> {
       item: item,
       hideNotApplicable: hideNonApplicable,
       simplified: widget.simplified,
+      forceNotSelected: widget.noneSelected,
       onTap: () {
         //remove the new marker if exists
         if (!widget.simplified) {

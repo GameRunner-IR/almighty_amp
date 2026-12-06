@@ -19,12 +19,15 @@ abstract class MidiController {
   //faster access by code
   final Map<int, ControllerHotkey> _hotkeysDictionary = {};
 
+  List<ControllerHotkey> get hotkeys => List.unmodifiable(_hotkeys);
+
   assignHotkey(HotkeyControl ctrl, int index, int subindex, int keyCode,
-      String hotkeyName, bool invert) {
+      String hotkeyName, bool invert,
+      {String? presetUuid}) {
     //find if already set for this function
     if (ctrl == HotkeyControl.ParameterSet) keyCode &= 0xffffff00;
 
-    var hk = getHotkeyByFunction(ctrl, index, subindex);
+    var hk = getHotkeyByFunction(ctrl, index, subindex, presetUuid: presetUuid);
     if (hk == null) {
       hk = ControllerHotkey(
           control: ctrl,
@@ -33,10 +36,13 @@ abstract class MidiController {
           hotkeyCode: keyCode,
           hotkeyName: hotkeyName,
           invertSlider: invert,
+          presetUuid: presetUuid,
           onHotkeyReceived: onHotkeyReceived);
     } else {
       hk.hotkeyCode = keyCode;
       hk.hotkeyName = hotkeyName;
+      hk.presetUuid = presetUuid ?? hk.presetUuid;
+      hk.invertSlider = invert;
     }
 
     if (!_hotkeys.contains(hk)) {
@@ -52,9 +58,14 @@ abstract class MidiController {
     }
   }
 
-  removeHotkeyByFunction(HotkeyControl ctrl, int index, int subindex) {
-    var hk = getHotkeyByFunction(ctrl, index, subindex);
+  removeHotkeyByFunction(HotkeyControl ctrl, int index, int subindex,
+      {String? presetUuid}) {
+    var hk = getHotkeyByFunction(ctrl, index, subindex, presetUuid: presetUuid);
     removeHotkey(hk);
+  }
+
+  List<ControllerHotkey> getHotkeysByControl(HotkeyControl ctrl) {
+    return _hotkeys.where((hk) => hk.control == ctrl).toList();
   }
 
   ControllerHotkey? getHotkeyByCode(int code, bool ignoreLowByte) {
@@ -74,9 +85,15 @@ abstract class MidiController {
   }
 
   ControllerHotkey? getHotkeyByFunction(
-      HotkeyControl ctrl, int index, int subindex) {
+      HotkeyControl ctrl, int index, int subindex,
+      {String? presetUuid}) {
     for (var hk in _hotkeys) {
-      if (hk.control == ctrl && hk.index == index && hk.subIndex == subindex) {
+      if (hk.control != ctrl || hk.index != index || hk.subIndex != subindex) {
+        continue;
+      }
+      if (presetUuid != null) {
+        if (hk.presetUuid == presetUuid) return hk;
+      } else {
         return hk;
       }
     }

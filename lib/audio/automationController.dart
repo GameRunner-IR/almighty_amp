@@ -243,7 +243,7 @@ class AutomationController {
     if (playerState.processingState == ProcessingState.completed) {
       await player.seek(const Duration(seconds: 0));
     }
-    player.play();
+    await player.play();
     seek(player.position);
   }
 

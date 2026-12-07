@@ -174,6 +174,14 @@ class SetlistPlayerState extends ChangeNotifier {
       );
     }
     await _automation?.play();
+    if (_automation?.player.playerState.playing != true) {
+      debugPrint(
+        '${WindowsBluetoothAudioManager.logPrefix} [jam-track-first-play] '
+        'play did not start; retrying once',
+      );
+      await Future.delayed(const Duration(milliseconds: 150));
+      await _automation?.play();
+    }
     _hasEverPlayedCurrentTrack = true;
     _pausedAt = null;
     state = PlayerState.play;

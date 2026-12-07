@@ -1,4 +1,4 @@
-// Shared BLE transport for every platform, backed by open_blue_plus.
+﻿// Shared BLE transport for every platform, backed by open_blue_plus.
 //
 // The NUX protocol lives in NuxDeviceControl and devices/communication; this
 // file only maps BLE discovery, connection, GATT and notification events to
@@ -88,7 +88,8 @@ class OpenBluePlusController extends BLEController {
 
   /// Ids already announced to the caller. They stay reserved through a teardown
   /// so replayed advertisements cannot start another connection.
-  final Set<String> _announcedDeviceIds = <String>{};
+  final Set<String> _announcedNuxIds = <String>{};
+  final Set<String> _announcedControllerIds = <String>{};
 
   /// Tracks the scan started when Bluetooth becomes available. Manual scans
   /// from Settings are stopped by the caller and must not be stopped here.
@@ -125,6 +126,12 @@ class OpenBluePlusController extends BLEController {
         ? BleState.on
         : BleState.off;
     setMidiSetupStatus(MidiSetupStatus.deviceIdle);
+
+    // Start auto-connect scan on app launch when Bluetooth is already on.
+    // The adapter-state listener only catches later transitions.
+    if (bleState == BleState.on) {
+      _startAutoScan();
+    }
   }
 
   @override
@@ -159,7 +166,8 @@ class OpenBluePlusController extends BLEController {
       case obp.AdapterState.unavailable:
       case obp.AdapterState.unauthorized:
         bleState = BleState.off;
-        _announcedDeviceIds.clear();
+        _announcedNuxIds.clear();
+        _announcedControllerIds.clear();
         _stopAutoScan();
         setMidiSetupStatus(MidiSetupStatus.bluetoothOff);
         break;
@@ -172,7 +180,7 @@ class OpenBluePlusController extends BLEController {
       return;
     }
     _autoScanActive = true;
-    startScanning();
+    _beginScan();
   }
 
   void _stopAutoScan() {
@@ -207,17 +215,22 @@ class OpenBluePlusController extends BLEController {
     onScanResults(nux, controllers);
 
     if (_cleanupInProgress) return;
-    final alreadyAnnounced = _announcedDeviceIds.contains(id);
-    _announcedDeviceIds.add(id);
+    final isNux = nux.isNotEmpty;
+    final announced = isNux ? _announcedNuxIds : _announcedControllerIds;
+    final alreadyAnnounced = announced.contains(id);
+    announced.add(id);
     if (!alreadyAnnounced) setMidiSetupStatus(MidiSetupStatus.deviceFound);
   }
 
   @override
   void startScanning() {
-    if (bleState == BleState.off) return;
-
     // Manual scans replace an automatic scan; the caller owns their lifetime.
     _autoScanActive = false;
+    _beginScan();
+  }
+
+  void _beginScan() {
+    if (bleState == BleState.off) return;
     setMidiSetupStatus(MidiSetupStatus.deviceSearching);
 
     // Scan unfiltered and classify the results in _onScanResult, like the old
@@ -385,7 +398,8 @@ class OpenBluePlusController extends BLEController {
 
     if (_connectedDevice != null) {
       _connectedDevice = null;
-      _announcedDeviceIds.clear();
+      _announcedNuxIds.clear();
+        _announcedControllerIds.clear();
       if (!_disconnectInProgress) {
         setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
       }
@@ -505,7 +519,8 @@ class OpenBluePlusController extends BLEController {
       if (ownsFinalState) {
         _connectInProgress = false;
         _pendingDeviceId = null;
-        _announcedDeviceIds.clear();
+        _announcedNuxIds.clear();
+        _announcedControllerIds.clear();
         setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
       }
     }
@@ -545,7 +560,8 @@ class OpenBluePlusController extends BLEController {
       _dataReady = false;
       _connectedDevice = null;
       _pendingDeviceId = null;
-      _announcedDeviceIds.clear();
+      _announcedNuxIds.clear();
+        _announcedControllerIds.clear();
       _disconnectInProgress = false;
       setMidiSetupStatus(MidiSetupStatus.deviceDisconnected);
     }

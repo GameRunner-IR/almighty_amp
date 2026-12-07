@@ -127,8 +127,11 @@ class BLEMidiHandler {
 
   void _onScanResults(
       List<BLEScanResult> nuxResults, List<BLEScanResult> controllerResults) {
-    _nuxDevices = nuxResults;
-    _controllerDevices = controllerResults;
+    // Scan results arrive one device at a time. Don't wipe the other category:
+    // a controller-only result would otherwise erase a previously seen amp and
+    // break auto-connect when the deviceFound status is delivered.
+    if (nuxResults.isNotEmpty) _nuxDevices = nuxResults;
+    if (controllerResults.isNotEmpty) _controllerDevices = controllerResults;
   }
 
   void setAmpDeviceIdProvider(List<String> Function() provider) {

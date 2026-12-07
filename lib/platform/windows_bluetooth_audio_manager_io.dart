@@ -357,6 +357,9 @@ class WindowsBluetoothAudioManagerImpl {
         );
       } else if (cycle.status == 'OK' && cycle.nowConnected) {
         _log('[$reason] disconnect+reconnect completed');
+        // Windows can take a moment to route audio after a BT endpoint
+        // reconnects; starting playback immediately can be silently ignored.
+        await Future.delayed(const Duration(milliseconds: 1500));
       } else {
         _log(
           '[$reason] WARNING: disconnect+reconnect incomplete '

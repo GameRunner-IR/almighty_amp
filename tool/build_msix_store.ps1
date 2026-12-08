@@ -13,7 +13,7 @@ $template = Join-Path $assetsDir 'AppxManifest.template.xml'
 $manifestPath = Join-Path $buildDir 'AppxManifest.xml'
 $makeappx = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\makeappx.exe'
 $outDir = Join-Path $root 'build\windows\msix'
-$outMsix = Join-Path $outDir 'AlmightyAmp_2.2.0.1_x64.msix'
+$outMsix = Join-Path $outDir 'AlmightyAmp_2.2.1.0_x64.msix'
 
 if (!(Test-Path $makeappx)) { throw "makeappx.exe not found: $makeappx" }
 if (!(Test-Path $template)) { throw "Manifest template not found: $template" }

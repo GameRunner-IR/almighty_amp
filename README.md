@@ -29,8 +29,9 @@ This app aims to cover all the functionality of the original app plus many enhan
 \*\* These amps are not tested and might not work.  
 Mighty 40 MKII and Mighty 60 MKII have been added based on assumptions. They may not connect at all, or they may work with up to 90% functionality.
 
-## Windows support
-If you have trouble connecting to your amp, disconnect bluetooth audio and retry. You can reconnect bt audio after successfull ble connection.
+## Download
+
+[![Get it from Microsoft](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9P6TLSGDFWN3)
 
 ## Helpful Resources
 Check out the great video tutorial series created by Diego Zuccotti, where he walks through the features and functionality of the app, and the usage of the NUX amps in general.  

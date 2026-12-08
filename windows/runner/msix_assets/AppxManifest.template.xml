@@ -7,7 +7,7 @@
   <Identity
     Name="GameRunner.AlmightyAmp"
     Publisher="CN=14060BD6-3CCC-405B-8F13-FFA59EE05402"
-    Version="2.2.0.1"
+    Version="2.2.1.0"
     ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Almighty Amp</DisplayName>

@@ -32,6 +32,9 @@ class _FakeBackend implements BleBackend {
 
   /// When true the platform rejects the connection attempt.
   bool connectThrows = false;
+
+  /// When false the discovered peripheral has no BLE-MIDI service.
+  bool discoverMidiService = true;
   Completer<void>? firstNotifyGate;
   Completer<void>? firstDisconnectGate;
 
@@ -51,6 +54,7 @@ class _FakeBackend implements BleBackend {
     notifyCalls = 0;
     notifyFailuresBeforeSuccess = 0;
     connectThrows = false;
+    discoverMidiService = true;
     firstNotifyGate = null;
     firstDisconnectGate = null;
     _connected.clear();
@@ -112,6 +116,22 @@ class _FakeBackend implements BleBackend {
         return 'le';
       case 'discoverServices':
         discoverCalls++;
+        if (!discoverMidiService) {
+          return [
+            {
+              'uuid': '0000180a-0000-1000-8000-00805f9b34fb',
+              'primary': true,
+              'included': const <int>[],
+              'characteristics': [
+                {
+                  'uuid': '00002a29-0000-1000-8000-00805f9b34fb',
+                  'properties': 0x02,
+                  'descriptors': const <String>[],
+                }
+              ],
+            }
+          ];
+        }
         return [
           {
             'uuid': _serviceUuid,
@@ -166,8 +186,11 @@ OpenBluePlusBleDevice _device(String id, String name) {
   return OpenBluePlusBleDevice(result.device, name);
 }
 
-Future<void> _waitFor(bool Function() condition) async {
-  for (var i = 0; i < 300 && !condition(); i++) {
+Future<void> _waitFor(
+  bool Function() condition, {
+  int attempts = 300,
+}) async {
+  for (var i = 0; i < attempts && !condition(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
 }
@@ -198,7 +221,7 @@ void main() {
     List<String> names,
     void Function(MidiSetupStatus) onStatus,
   ) {
-    final controller = OpenBluePlusController(const []);
+    final controller = OpenBluePlusController();
     controller.setAmpDeviceIdProvider(() => names);
     controller.status.listen(onStatus);
     return controller;
@@ -480,5 +503,86 @@ void main() {
     gate.complete();
     await _waitFor(() => statuses.contains(MidiSetupStatus.deviceDisconnected));
     expect(backend.connectCalls, connectsBefore);
+  });
+
+  test('candidate without advertised MIDI service is registered after GATT',
+      () async {
+    const id = 'CB:4E:FD:EC:14:10';
+    const name = 'Generic Controller';
+    final statuses = <MidiSetupStatus>[];
+    var controllers = <BLEScanResult>[];
+
+    final controller = createController([], statuses.add);
+    await controller.init((_, ctrls) {
+      if (ctrls.isNotEmpty) controllers = ctrls;
+    });
+    addTearDown(controller.dispose);
+
+    await _waitFor(() => controller.bleState == BleState.on);
+    controller.startScanning();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    // emitScan advertises no service UUIDs: discovery depends on the GATT check.
+    backend.emitScan(id, name);
+    await _waitFor(() => backend.discoverCalls == 1, attempts: 700);
+    await _waitFor(
+      () => controllers.any((c) => c.id == id.toLowerCase()),
+    );
+
+    expect(backend.connectCalls, 1);
+    expect(backend.discoverCalls, 1);
+    expect(backend.disconnectCalls, greaterThanOrEqualTo(1));
+    expect(controllers.map((c) => c.id), contains(id.toLowerCase()));
+    expect(statuses, contains(MidiSetupStatus.deviceFound));
+  });
+
+  test('candidate without BLE-MIDI service is not registered', () async {
+    const id = 'CB:4E:FD:EC:14:11';
+    const name = 'BLE Headphones';
+    backend.discoverMidiService = false;
+    final statuses = <MidiSetupStatus>[];
+    var controllers = <BLEScanResult>[];
+
+    final controller = createController([], statuses.add);
+    await controller.init((_, ctrls) {
+      if (ctrls.isNotEmpty) controllers = ctrls;
+    });
+    addTearDown(controller.dispose);
+
+    await _waitFor(() => controller.bleState == BleState.on);
+    controller.startScanning();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    backend.emitScan(id, name);
+    await _waitFor(() => backend.discoverCalls == 1, attempts: 700);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    expect(backend.connectCalls, 1);
+    expect(backend.discoverCalls, 1);
+    expect(backend.disconnectCalls, greaterThanOrEqualTo(1));
+    expect(controllers, isEmpty);
+    expect(statuses, isNot(contains(MidiSetupStatus.deviceFound)));
+  });
+
+  test('NUX amp is not probed as a generic MIDI controller', () async {
+    const id = 'CB:4E:FD:EC:14:12';
+    const name = 'NUX NGA-20';
+    final statuses = <MidiSetupStatus>[];
+    var controllers = <BLEScanResult>[];
+
+    final controller = createController([name], statuses.add);
+    await controller.init((_, ctrls) {
+      if (ctrls.isNotEmpty) controllers = ctrls;
+    });
+    addTearDown(controller.dispose);
+
+    await _waitFor(() => controller.bleState == BleState.on);
+    controller.startScanning();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    backend.emitScan(id, name);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    expect(backend.discoverCalls, 0);
+    expect(backend.connectCalls, 0);
+    expect(controllers, isEmpty);
+    expect(statuses, contains(MidiSetupStatus.deviceFound));
   });
 }

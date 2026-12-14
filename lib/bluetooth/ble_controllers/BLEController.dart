@@ -107,10 +107,7 @@ abstract class BLEController {
   @protected
   late ScanResultsCallback onScanResults;
 
-  @protected
-  List<String> forcedDevices;
-
-  BLEController(this.forcedDevices);
+  BLEController();
 
   void setAmpDeviceIdProvider(List<String> Function() provider) {
     deviceListProvider = provider;

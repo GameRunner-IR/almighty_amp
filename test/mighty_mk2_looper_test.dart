@@ -28,7 +28,7 @@ class _FakeDevice extends BLEDevice {
 }
 
 class _FakeBleController extends BLEController {
-  _FakeBleController() : super(<String>[]);
+  _FakeBleController();
   final List<List<int>> written = [];
   final StreamController<List<int>> _rx = StreamController<List<int>>.broadcast();
   final _FakeDevice _device = _FakeDevice();

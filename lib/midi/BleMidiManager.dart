@@ -7,6 +7,7 @@ import '../bluetooth/ble_controllers/BLEController.dart';
 import 'ControllerConstants.dart';
 import 'MidiControllerManager.dart';
 import 'controllers/BleMidiController.dart';
+import 'midiScanDiagnostics.dart';
 
 class BleMidiManager extends ChangeNotifier {
   //List<MidiDevice> _devices = [];
@@ -26,43 +27,58 @@ class BleMidiManager extends ChangeNotifier {
     BLEMidiHandler.instance().status.listen(_bleStatusListener);
   }
 
-  startScan() {
-    if (BLEMidiHandler.instance().isScanning) return;
+  void startScan() {
+    if (BLEMidiHandler.instance().isScanning) {
+      MidiScanDiagnostics().log(
+        'BLE',
+        'BleMidiManager.startScan ignored: a scan is already running',
+      );
+      return;
+    }
 
     for (int i = controllers.length - 1; i >= 0; i--) {
       if (!controllers[i].connected) controllers.removeAt(i);
     }
+    MidiScanDiagnostics().log(
+      'BLE',
+      'BleMidiManager.startScan: kept ${controllers.length} connected '
+      'controller(s), starting scan',
+    );
 
     _bleScanSub =
         BLEMidiHandler.instance().isScanningStream.listen(_scanStatusListener);
     BLEMidiHandler.instance().startScanning(true);
   }
 
-  stopScan() {
+  void stopScan() {
     BLEMidiHandler.instance().stopScanning();
     _unsubscribeScanListener();
   }
 
-  createControllers() {
+  void createControllers() {
     var ctrls = BLEMidiHandler.instance().controllerDevices;
     for (var ctl in ctrls) {
       var blectl = BleMidiController(ctl, onHotkeyReceived);
       if (!_controllers.contains(blectl)) {
-        _controllers.add(BleMidiController(ctl, onHotkeyReceived));
+        _controllers.add(blectl);
+        MidiScanDiagnostics().log(
+          'BLE',
+          'registered controller "${blectl.name}" id=${blectl.id}',
+        );
       }
     }
   }
 
-  _unsubscribeScanListener() {
+  void _unsubscribeScanListener() {
     _bleScanSub?.cancel();
   }
 
-  _scanStatusListener(bool scanning) {
+  void _scanStatusListener(bool scanning) {
     if (scanning == false) _unsubscribeScanListener();
     notifyListeners();
   }
 
-  _bleStatusListener(MidiSetupStatus status) {
+  void _bleStatusListener(MidiSetupStatus status) {
     switch (status) {
       case MidiSetupStatus.bluetoothOff:
         // TODO: Handle this case.
@@ -70,7 +86,7 @@ class BleMidiManager extends ChangeNotifier {
       case MidiSetupStatus.deviceIdle:
         if (!_firstTimeScanned) {
           _firstTimeScanned = true;
-          MidiControllerManager().connectAvailableBLEDevices();
+          unawaited(MidiControllerManager().connectAvailableBLEDevices());
         }
         break;
       case MidiSetupStatus.deviceSearching:

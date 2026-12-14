@@ -15,6 +15,7 @@ import '../platform/midi_banks_storage.dart';
 import 'BleMidiManager.dart';
 import 'ControllerConstants.dart';
 import 'controllers/MidiController.dart';
+import 'midiScanDiagnostics.dart';
 
 typedef MidiDataOverride = void Function(
     MidiController ctrl, int code, int? sliderValue, String name);
@@ -66,27 +67,29 @@ class MidiControllerManager extends ChangeNotifier {
     BLEMidiHandler.instance().status.listen(_statusListener);
   }
 
-  void _statusListener(statusValue) {
+  void _statusListener(MidiSetupStatus statusValue) {
     switch (statusValue) {
       case MidiSetupStatus.deviceFound:
-        // check if this is valid nux device
-        for (var dev in BLEMidiHandler.instance().controllerDevices) {
-          //don't autoconnect on manual scan
-          if (!BLEMidiHandler.instance().manualScan) {
-            //_midiHandler.connectToDevice(dev.device);
-          }
-        }
+        // Generic BLE-MIDI controllers are registered through BleMidiManager;
+        // discovery must not auto-connect during a manual scan.
+        break;
+      default:
         break;
     }
   }
 
   startScan() {
+    MidiScanDiagnostics().log(
+      'LIST',
+      'startScan requested: clearing list and scanning USB + BLE',
+    );
     notifyListeners();
     _controllers.clear();
 
     //add the hid controller by default
     _controllers.add(_hidController);
     _loadControllerHotkeys(_hidController);
+    _logVisibleDevices();
 
     //scan for usb midi devices
     scanUsb();
@@ -95,15 +98,20 @@ class MidiControllerManager extends ChangeNotifier {
   }
 
   scanUsb() {
+    MidiScanDiagnostics().log('USB', 'scanUsb triggered');
     _usbMidiManager.getDevices().then(_connectAvailableUsbDevices);
   }
 
   stopScan() {
+    MidiScanDiagnostics().log('LIST', 'stopScan requested');
     _bleMidiManager.stopScan();
+    _logVisibleDevices();
     notifyListeners();
   }
 
   _connectAvailableUsbDevices(List<MidiController> devices) {
+    final diag = MidiScanDiagnostics();
+    diag.log('USB', 'registering ${devices.length} USB MIDI controller(s)');
     for (var dev in devices) {
       if (_controllers.contains(dev)) {
         _controllers.remove(dev);
@@ -111,22 +119,32 @@ class MidiControllerManager extends ChangeNotifier {
       _controllers.add(dev);
       dev.setOnStatus(onControllerStatus);
       dev.setOnDataReceived(onControllerData);
-      if (_loadControllerHotkeys(dev) == true && !dev.connected) {
+      final hasConfig = _loadControllerHotkeys(dev) == true;
+      if (hasConfig && !dev.connected) {
+        diag.log(
+          'USB',
+          'auto-connecting "${dev.name}" (saved hotkeys found)',
+        );
         dev.connect();
       }
     }
+    _logVisibleDevices();
     notifyListeners();
   }
 
-  connectAvailableBLEDevices() {
-    for (var c in _controllers) {
-      if (c is BleMidiController) {
-        if (!c.connected) c.connect();
-      }
+  Future<void> connectAvailableBLEDevices() async {
+    // The shared BLE transport keeps a single link, so connect one controller
+    // at a time and stop after the first success. Firing every connect at once
+    // would invalidate earlier attempts and leave orphaned links.
+    if (_controllers.any((c) => c is BleMidiController && c.connected)) return;
+    for (final c in _controllers) {
+      if (c is! BleMidiController) continue;
+      if (await c.connect()) return;
     }
   }
 
   _onBleMidiManagerChanged() {
+    final added = <String>[];
     //check for new device
     for (var dev in _bleMidiManager.controllers) {
       if (!_controllers.contains(dev)) {
@@ -134,9 +152,34 @@ class MidiControllerManager extends ChangeNotifier {
         dev.setOnStatus(onControllerStatus);
         dev.setOnDataReceived(onControllerData);
         _loadControllerHotkeys(dev);
+        added.add(dev.name);
       }
     }
+    if (added.isNotEmpty) {
+      MidiScanDiagnostics().log(
+        'LIST',
+        'added BLE controller(s): ${added.join(", ")}',
+      );
+    }
+    _logVisibleDevices();
     notifyListeners();
+  }
+
+  /// Logs the current "Available Devices" list in a stable, de-duplicated way
+  /// so the in-app diagnostics show exactly what the page renders.
+  void _logVisibleDevices() {
+    final names = _controllers
+        .map((c) =>
+            '"${c.name}" [${c.type.name}]${c.connected ? " connected" : ""}')
+        .join(', ');
+    MidiScanDiagnostics().logScanResult(
+      'visible-list',
+      _controllers
+          .map((c) => '${c.name}|${c.type.name}|${c.connected}')
+          .join('|'),
+      'Available Devices (${_controllers.length}): '
+      '${_controllers.isEmpty ? "empty" : names}',
+    );
   }
 
   onControllerStatus(MidiController ctrl, ControllerStatus status) {

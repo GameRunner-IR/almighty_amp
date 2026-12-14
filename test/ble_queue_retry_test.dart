@@ -19,8 +19,7 @@ class _FakeDevice extends BLEDevice {
 }
 
 class _FakeController extends BLEController {
-  _FakeController({this.failuresBeforeSuccess = 0, this.alwaysFail = false})
-      : super(const []);
+  _FakeController({this.failuresBeforeSuccess = 0, this.alwaysFail = false});
 
   final int failuresBeforeSuccess;
   final bool alwaysFail;

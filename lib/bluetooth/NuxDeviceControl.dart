@@ -300,11 +300,38 @@ class NuxDeviceControl extends ChangeNotifier {
       case MidiSetupStatus.deviceFound:
         // check if this is valid nux device
         debugPrint("Devices found ${_midiHandler.nuxDevices}");
-        for (var dev in _midiHandler.nuxDevices) {
-          //don't autoconnect on manual scan
-          if (!_midiHandler.manualScan) {
-            _connectAmpDevice(dev.device);
+        final autoSwitch =
+            SharedPrefs().getValue(SettingsKeys.autoSwitchDevice, false);
+        // Don't autoconnect on manual scan.
+        if (_midiHandler.manualScan) break;
+
+        // Prefer the selected device. When auto-switch is enabled, fall back to
+        // any other supported NUX amp if the selected one was not discovered.
+        BLEScanResult? selectedMatch;
+        BLEScanResult? otherMatch;
+        for (final dev in _midiHandler.nuxDevices) {
+          final matchesSelected =
+              _device.productBLENames.containsPartial(dev.device.name);
+          if (matchesSelected) {
+            selectedMatch ??= dev;
+          } else {
+            otherMatch ??= dev;
           }
+        }
+
+        if (selectedMatch != null) {
+          _connectAmpDevice(selectedMatch.device);
+        } else if (autoSwitch && otherMatch != null) {
+          debugPrint(
+            'NuxDeviceControl: selected ${_device.productNameShort} not found; '
+            'auto-switching to ${otherMatch.device.name}',
+          );
+          _connectAmpDevice(otherMatch.device);
+        } else if (otherMatch != null) {
+          debugPrint(
+            'NuxDeviceControl: skipping auto-connect to ${otherMatch.device.name} '
+            '(selected=${_device.productNameShort}, autoSwitchDevice=off)',
+          );
         }
         break;
       case MidiSetupStatus.deviceConnected:

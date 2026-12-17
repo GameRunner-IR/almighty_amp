@@ -33,6 +33,9 @@ class SettingsKeys {
   // kept locally as a list of 0-100 MIDI values.
   static const String mk2BluetoothEQ = "mk2BluetoothEQ";
   static const String mk2UsbAudio = "mk2UsbAudio";
+  // When enabled, auto-connect may switch the selected device to any other
+  // supported NUX amp discovered during scanning.
+  static const String autoSwitchDevice = "autoSwitchDevice";
 }
 
 class SharedPrefs {

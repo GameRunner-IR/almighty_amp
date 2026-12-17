@@ -128,36 +128,153 @@ class _PresetWidgetState extends State<PresetWidget> {
   }
 
   void _changePresetChannel(Map<String, dynamic> preset) {
-    List<String> channelList = [];
     int nuxChannel = preset["channel"] ?? 0;
     var d = NuxDeviceControl.instance()
         .getDeviceFromPresetClass(preset["product_id"]);
 
-    if (d != null) {
-      // MKII presets store a patch number (0-20), but the dialog lists the
-      // seven physical presets.
-      nuxChannel = d.colorChannelIndex(nuxChannel);
-      for (int i = 0; i < d.channelsCount; i++) {
-        channelList.add(d.channelName(i));
+    if (d == null) return;
+
+    // MKII (and any multi-scene device): choose physical channel + Pro Scene.
+    if (d.proScenesCount > 1) {
+      final maxPatch = d.channelsCount * d.proScenesCount;
+      int selectedPatch = (nuxChannel >= 0 && nuxChannel < maxPatch)
+          ? nuxChannel
+          : d.colorChannelIndex(nuxChannel) * d.proScenesCount;
+      final colors = d.getPreset(0).channelColorsList;
+
+      Widget sceneDot({
+        required bool selected,
+        required Color color,
+        required String label,
+        required VoidCallback onTap,
+      }) {
+        final borderColor = selected ? color : Colors.grey;
+        final textColor = selected ? color : Colors.grey[400];
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: borderColor, width: 2),
+                color: selected
+                    ? color.withValues(alpha: 0.18)
+                    : Colors.transparent,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: textColor,
+                ),
+              ),
+            ),
+          ),
+        );
       }
-      var dialog = AlertDialogs.showOptionDialog(context,
-          confirmButton: "Change",
-          cancelButton: "Cancel",
-          title: "Select Channel",
-          confirmColor: AppColors.accent,
-          options: channelList,
-          value: nuxChannel, onConfirm: (changed, newValue) {
-        if (changed) {
-          setState(() {
-            PresetsStorage().changeChannel(preset, newValue);
-          });
-        }
-      });
+
       showDialog(
         context: context,
-        builder: (BuildContext context) => dialog,
+        builder: (BuildContext context) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: const Text("Select Channel"),
+                contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int ch = 0; ch < d.channelsCount; ch++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 52,
+                                child: Text(
+                                  "CH${ch + 1}",
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: colors[ch % colors.length],
+                                  ),
+                                ),
+                              ),
+                              for (int scene = 0;
+                                  scene < d.proScenesCount;
+                                  scene++)
+                                sceneDot(
+                                  selected: selectedPatch ==
+                                      ch * d.proScenesCount + scene,
+                                  color: colors[ch % colors.length],
+                                  label: "${scene + 1}",
+                                  onTap: () {
+                                    setDialogState(() {
+                                      selectedPatch =
+                                          ch * d.proScenesCount + scene;
+                                    });
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    child: const Text("Cancel"),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  TextButton(
+                    style:
+                        TextButton.styleFrom(foregroundColor: AppColors.accent),
+                    child: const Text("Change"),
+                    onPressed: () {
+                      setState(() {
+                        PresetsStorage().changeChannel(preset, selectedPatch);
+                      });
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                ],
+              );
+            },
+          );
+        },
       );
+      return;
     }
+
+    // Single-scene devices: keep the original flat channel picker.
+    List<String> channelList = [];
+    nuxChannel = d.colorChannelIndex(nuxChannel);
+    for (int i = 0; i < d.channelsCount; i++) {
+      channelList.add(d.channelName(i));
+    }
+    var dialog = AlertDialogs.showOptionDialog(context,
+        confirmButton: "Change",
+        cancelButton: "Cancel",
+        title: "Select Channel",
+        confirmColor: AppColors.accent,
+        options: channelList,
+        value: nuxChannel, onConfirm: (changed, newValue) {
+      if (changed) {
+        setState(() {
+          PresetsStorage().changeChannel(preset, newValue);
+        });
+      }
+    });
+    showDialog(
+      context: context,
+      builder: (BuildContext context) => dialog,
+    );
   }
 
   void _duplicatePreset(Map<String, dynamic> preset) {

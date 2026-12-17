@@ -290,8 +290,11 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro implements Looper {
     if (notifyBT) {
       deviceControl.changeDeviceChannel(selectedProgramNumber);
     }
-    // Apply the cached Nux data for this patch slot (preset*3 + scene).
-    getPreset(selectedNuxIndex).setupPresetFromNuxData();
+    // Apply the cached Nux data for this patch slot (preset*3 + scene),
+    // unless it was just replaced by a local file/QR load.
+    if (!isPresetLocallyLoaded(selectedNuxIndex)) {
+      getPreset(selectedNuxIndex).setupPresetFromNuxData();
+    }
     if (deviceControl.isConnected) sendAmpLevel();
     if (notifyUI) deviceControl.forceNotifyListeners();
   }
@@ -306,7 +309,9 @@ class NuxMighty20Mk2 extends NuxMightyPlugPro implements Looper {
     // handleChannelChange selects scene 1 when the physical preset changes;
     // restore the actual patch carried by the program change and load its data.
     _patch = patch;
-    selectedPatch.setupPresetFromNuxData();
+    if (!isPresetLocallyLoaded(selectedNuxIndex)) {
+      selectedPatch.setupPresetFromNuxData();
+    }
     if (deviceControl.isConnected) sendAmpLevel();
     deviceControl.forceNotifyListeners();
   }

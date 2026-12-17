@@ -190,6 +190,22 @@ class _SettingsState extends State<Settings> {
                     );
                   },
                 ),
+                SwitchListTile(
+                  title: const Text("Auto switch device"),
+                  subtitle: const Text(
+                    "If the selected device is not found, connect to another "
+                    "supported NUX device automatically",
+                  ),
+                  value: SharedPrefs().getValue(
+                    SettingsKeys.autoSwitchDevice,
+                    false,
+                  ),
+                  onChanged: (val) {
+                    setState(() {
+                      SharedPrefs().setValue(SettingsKeys.autoSwitchDevice, val);
+                    });
+                  },
+                ),
                 if (device.getAvailableVersions() > 1)
                   ListTile(
                     enabled: !device.deviceControl.isConnected,

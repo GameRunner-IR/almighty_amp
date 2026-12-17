@@ -120,7 +120,7 @@ abstract class NuxDevice extends ChangeNotifier {
 
   bool nuxPresetsReceived = false;
 
-  /// Time when each patch slot was last replaced by a QR import.
+  /// Time when each patch slot was last replaced by a local import/load.
   ///
   /// Device preset data that is still in flight must not overwrite those
   /// slots. The first complete device preset payload consumes the protection.
@@ -128,7 +128,86 @@ abstract class NuxDevice extends ChangeNotifier {
 
   static const Duration _qrImportProtectionDuration = Duration(seconds: 10);
 
-  /// Returns false if [patchIndex] was recently updated from a QR code and the
+  /// Incoming CC messages are stale for a short period after a local load.
+  ///
+  /// After a file/QR load the app writes the new values to the amp, but the
+  /// amp answers the channel recall with the values stored in that channel.
+  /// Those values are unrelated to the preset that was just loaded and must
+  /// not replace the freshly parsed UI values.
+  DateTime? _localLoadCcIgnoreUntil;
+  DateTime? _localLoadCcIgnoreDeadline;
+
+  static const Duration _localLoadCcIgnoreIdle = Duration(seconds: 3);
+  static const Duration _localLoadCcIgnoreMax = Duration(seconds: 10);
+
+  void _beginLocalLoadCcIgnore() {
+    final now = DateTime.now();
+    _localLoadCcIgnoreDeadline = now.add(_localLoadCcIgnoreMax);
+    _localLoadCcIgnoreUntil = now.add(_localLoadCcIgnoreIdle);
+  }
+
+  /// Keeps the guard alive until the full preset has been written. Debug
+  /// builds spend a long time parsing/logging, so the initial window can
+  /// expire before the amp starts reporting its values.
+  void _refreshLocalLoadCcIgnore() {
+    final now = DateTime.now();
+    final until = now.add(_localLoadCcIgnoreIdle);
+    final deadline = now.add(_localLoadCcIgnoreMax);
+    if (_localLoadCcIgnoreUntil == null ||
+        until.isAfter(_localLoadCcIgnoreUntil!)) {
+      _localLoadCcIgnoreUntil = until;
+    }
+    if (_localLoadCcIgnoreDeadline == null ||
+        deadline.isAfter(_localLoadCcIgnoreDeadline!)) {
+      _localLoadCcIgnoreDeadline = deadline;
+    }
+  }
+
+  /// Returns true while the amp's post-load CC report must be discarded.
+  ///
+  /// The window is extended while CCs keep arriving, so a long report is
+  /// covered, but it can never outlive [_localLoadCcIgnoreMax].
+  bool shouldIgnoreIncomingCcForLocalLoad() {
+    final until = _localLoadCcIgnoreUntil;
+    if (until == null) return false;
+    final now = DateTime.now();
+    if (!now.isBefore(until)) {
+      _localLoadCcIgnoreUntil = null;
+      _localLoadCcIgnoreDeadline = null;
+      return false;
+    }
+    final deadline = _localLoadCcIgnoreDeadline;
+    if (deadline != null && now.isBefore(deadline)) {
+      _localLoadCcIgnoreUntil = now.add(_localLoadCcIgnoreIdle);
+    }
+    return true;
+  }
+
+  /// Marks [patchIndex] as recently loaded from a file or QR code.
+  ///
+  /// Ble channel/program change echoes and cached device payloads must not
+  /// overwrite values that were just applied locally.
+  void markPresetLocallyLoaded(int patchIndex) {
+    final now = DateTime.now();
+    _qrImportedPatches[patchIndex] = now;
+    _beginLocalLoadCcIgnore();
+  }
+
+  bool _isPresetLocallyLoaded(int patchIndex) {
+    final importedAt = _qrImportedPatches[patchIndex];
+    if (importedAt == null) return false;
+    if (DateTime.now().difference(importedAt) >= _qrImportProtectionDuration) {
+      _qrImportedPatches.remove(patchIndex);
+      return false;
+    }
+    return true;
+  }
+
+  /// Non-consuming variant used by channel/program change handlers.
+  bool isPresetLocallyLoaded(int patchIndex) =>
+      _isPresetLocallyLoaded(patchIndex);
+
+  /// Returns false if [patchIndex] was recently updated locally and the
   /// incoming device payload must be ignored. The protection is consumed by
   /// the first payload check or automatically expires after a short grace
   /// period.
@@ -407,7 +486,9 @@ abstract class NuxDevice extends ChangeNotifier {
           notifyBT: true, sendFullPreset: false, notifyUI: true);
     }
 
-    selectedPatch.setupPresetFromNuxData();
+    if (!isPresetLocallyLoaded(selectedNuxIndex)) {
+      selectedPatch.setupPresetFromNuxData();
+    }
     //immediately set the amp level
     sendAmpLevel();
   }
@@ -421,6 +502,8 @@ abstract class NuxDevice extends ChangeNotifier {
 
   void _handleKnobReceiveData(List<int> data) {
     if (data.length < 3) return;
+
+    if (shouldIgnoreIncomingCcForLocalLoad()) return;
 
     //scan through the effects to find which one is controlled
     var preset = selectedPatch;
@@ -674,6 +757,9 @@ abstract class NuxDevice extends ChangeNotifier {
       var category = PresetsStorage().findCategoryOfPreset(preset);
       deviceControl.presetCategory = category!["name"];
       deviceControl.presetUUID = preset["uuid"];
+      // The channel change above can make the amp echo a Program Change.
+      // Keep stale cached preset data from replacing the values loaded below.
+      markPresetLocallyLoaded(selectedNuxIndex);
     }
 
     Preset p;
@@ -728,6 +814,8 @@ abstract class NuxDevice extends ChangeNotifier {
     //and due to a bug in android ble stack causing a race condition
     //it screws up the connection
     if (!qrOnly) communication.sendSlotOrder();
+
+    if (!qrOnly) _refreshLocalLoadCcIgnore();
 
     //update widgets
     if (!qrOnly) {

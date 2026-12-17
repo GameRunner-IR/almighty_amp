@@ -13,18 +13,18 @@ This app aims to cover all the functionality of the original app plus many enhan
 - Tempo/Beat Trainer
 - Various other enhancements.
 - Midi banks: custom hotkey mappings for different songs.
-- Experimental feature: Patches made for mighty pplugpro can now be scanned and imported to Mighty 20 mkii. It's a work in progress and not perfected yet. Sometimes the imported parameters are not imported correctly but if scanned again, it will import correctly. so if you are importing a plug pro patch, I recommend scanning it twice or three times to make sure everything is imported correctly. Other bugs might exist in this feature. you can find patches in this website: https://mightypatches.com/
-  please note that some reverbs/delays/amps/mods are supported in plug pro and unsupported in 20mkii. if these are present in the patch you are trying to import, the app will disable that block in the chain and gives a warning about the original settings. you can keep the block disabled or use a similar mod/reverb etc at your discretion.
+- Auto patch converter. Mighty plug pro patch QRs can be scanned and imported to Mighty 20 MKII. patches available in this website: https://mightypatches.com/
+- Auto device switch.
 
 ## Supported Amps
 
-0.Mighty 20 MKII, Mighty 40 MKII\*\* Mighty 60 MKII\*\* 
-1.Mighty Plug / Mighty Air  
-2.Mighty Plug Pro / Mighty Space  
-3.Mighty Lite BT MKII  
-4.Mighty 8 BT\*\*  
-5.Mighty 20 BT \*\* / Mighty 40 BT \*\*
-6.Mighty BT Lite / AirBorne Go\*\* / GUO AN\*\*  
+1.Mighty 20 MKII, Mighty 40 MKII\*\* Mighty 60 MKII\*\* 
+2.Mighty Plug / Mighty Air  
+3.Mighty Plug Pro / Mighty Space  
+4.Mighty Lite BT MKII  
+5.Mighty 8 BT\*\*  
+6.Mighty 20 BT \*\* / Mighty 40 BT \*\*
+7.Mighty BT Lite / AirBorne Go\*\* / GUO AN\*\*  
 
 \*\* These amps are not tested and might not work.  
 Mighty 40 MKII and Mighty 60 MKII have been added based on assumptions. They may not connect at all, or they may work with up to 90% functionality.
